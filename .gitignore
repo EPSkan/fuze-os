@@ -1,0 +1,13 @@
+# Read-only clones of other projects, never part of this repo
+/ref/
+.DS_Store
+/build
+/cli/target/
+/mac/.build/
+# Sources makepkg downloads, should a recipe be built by hand
+/packaging/*/*.zip
+/packaging/*/*.deb
+/packaging/*/*.tar.*
+/packaging/*/src/
+/packaging/*/pkg/
+/target/

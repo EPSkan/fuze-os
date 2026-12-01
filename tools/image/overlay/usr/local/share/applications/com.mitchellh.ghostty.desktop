@@ -1,0 +1,13 @@
+# Dev image only: the Mac VM has no OpenGL 4.3 (virgl on macOS stops at OpenGL ES 3.0), so Ghostty
+# renders in software there. Shadows /usr/share/applications (XDG_DATA_DIRS order). docs/apps.md.
+[Desktop Entry]
+Type=Application
+Name=Ghostty
+Comment=A terminal emulator
+Icon=com.mitchellh.ghostty
+Exec=env LIBGL_ALWAYS_SOFTWARE=1 /usr/bin/ghostty --gtk-single-instance=true
+StartupWMClass=com.mitchellh.ghostty
+Categories=System;TerminalEmulator;
+Keywords=terminal;tty;pty;
+StartupNotify=true
+Terminal=false

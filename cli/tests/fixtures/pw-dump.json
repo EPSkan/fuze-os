@@ -1,0 +1,67 @@
+[
+  {
+    "id": 39,
+    "type": "PipeWire:Interface:Metadata",
+    "props": {
+      "metadata.name": "default"
+    },
+    "info": {
+      "props": {
+        "object.id": null,
+        "node.name": null,
+        "node.description": null,
+        "media.class": null
+      }
+    },
+    "metadata": [
+      {
+        "subject": 0,
+        "key": "default.audio.sink",
+        "type": "Spa:String:JSON",
+        "value": {
+          "name": "alsa_output.platform-4010000000.pcie-pci-0000_00_05.0.analog-stereo"
+        }
+      },
+      {
+        "subject": 0,
+        "key": "default.audio.source",
+        "type": "Spa:String:JSON",
+        "value": {
+          "name": "alsa_input.platform-4010000000.pcie-pci-0000_00_05.0.analog-stereo"
+        }
+      }
+    ]
+  },
+  {
+    "id": 55,
+    "type": "PipeWire:Interface:Node",
+    "props": {
+      "metadata.name": null
+    },
+    "info": {
+      "props": {
+        "object.id": 55,
+        "node.name": "alsa_output.platform-4010000000.pcie-pci-0000_00_05.0.analog-stereo",
+        "node.description": "Built-in Audio Analog Stereo",
+        "media.class": "Audio/Sink"
+      }
+    },
+    "metadata": null
+  },
+  {
+    "id": 54,
+    "type": "PipeWire:Interface:Node",
+    "props": {
+      "metadata.name": null
+    },
+    "info": {
+      "props": {
+        "object.id": 54,
+        "node.name": "alsa_input.platform-4010000000.pcie-pci-0000_00_05.0.analog-stereo",
+        "node.description": "Built-in Audio Analog Stereo",
+        "media.class": "Audio/Source"
+      }
+    },
+    "metadata": null
+  }
+]

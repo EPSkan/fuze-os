@@ -1,0 +1,5 @@
+#%PAM-1.0
+# The lock screen's second way in, next to the password: a finger on the reader. No reader or no
+# finger enrolled fails at once, and the password stays the only way.
+auth      required  pam_fprintd.so max-tries=3 timeout=30
+account   include   system-auth

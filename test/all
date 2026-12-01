@@ -1,0 +1,33 @@
+#!/bin/bash
+# Runs every test file at once and reports each in order, so one failure cannot hide another and
+# the whole run lasts as long as its slowest file.
+set -uo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+failed=()
+
+# vm.d needs a running VM: `tools/vm test` runs it.
+files=()
+for file in "$root"/lint.d/*.sh "$root"/unit.d/*.sh; do
+  [[ -e $file ]] && files+=("$file")
+done
+# Files missing a tool re-run in the build machine: its toolchain is checked once here, so their
+# simultaneous starts do not race pacman for its lock (FUZE_TOOLCHAIN_READY, tools/machine).
+"$root/../tools/machine" true && export FUZE_TOOLCHAIN_READY=1
+for i in "${!files[@]}"; do
+  { bash "${files[$i]}" && touch "$logs/$i.ok"; } >"$logs/$i" 2>&1 &
+done
+wait
+
+for i in "${!files[@]}"; do
+  cat "$logs/$i"
+  [[ -e $logs/$i.ok ]] || failed+=("${files[$i]#"$root"/}")
+done
+
+if (( ${#failed[@]} )); then
+  printf 'FAILED: %s\n' "${failed[@]}" >&2
+  exit 1
+fi
+echo "All tests passed."

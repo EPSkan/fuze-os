@@ -1,0 +1,42 @@
+#!/bin/bash
+# summary: Run the real installer TUI in a browser terminal, with simulated disks only.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+share=$repo/build/installer-share
+if [[ ${1:-} == --session ]]; then
+  exec env FUZE_TERMINAL_IMAGES=iip FUZE_PATH="$share" XDG_CONFIG_HOME="$share/user" \
+    LC_ALL=fr_FR.UTF-8 LANG=fr_FR.UTF-8 "$repo/target/cargo/debug/fuze" install tui --simulate
+fi
+mkdir -p "$share"
+for directory in config i18n; do
+  ln -sfn "$repo/rootfs/usr/share/fuze/$directory" "$share/$directory"
+done
+ln -sfn "$repo/themes" "$share/themes"
+"$repo/tools/cargo" build -q < /dev/null
+"$repo/tools/machine" --root localedef -i fr_FR -f UTF-8 fr_FR.UTF-8 < /dev/null
+"$repo/tools/machine" env FUZE_PATH="$share" XDG_CONFIG_HOME="$share/user" \
+  "$repo/target/cargo/debug/fuze" config get theme --json > "$share/theme.json" < /dev/null
+{ read -r font; read -r size; read -r font_file; read -r red; read -r colors; } < <(node -e 'const t=require(process.argv[1]),d=t.color.dark;console.log([t.installer.preview_font_family,Math.round(t.font.size*t.installer.preview_font_scale),t.installer.preview_font_file,t.brand.red_on_dark,JSON.stringify({background:d.background,foreground:d.text,cursor:d.text,selectionBackground:d.surface})].join("\n"))' "$share/theme.json")
+mkdir -p "$share/terminal"
+sed "s/currentColor/$red/g" "$repo/rootfs/usr/share/fuze/brand/fuze-head.svg" \
+  | "$repo/tools/machine" rsvg-convert -h 512 -o "$share/terminal/logo-dark.png"
+"$repo/tools/machine" bash -s -- "/tmp/fuze-preview-$$.sock" "$share/terminal.html" <<'BOOTSTRAP'
+set -euo pipefail
+socket=$1 template=$2
+ttyd --interface "$socket" true > /dev/null 2>&1 &
+preview_pid=$!
+cleanup() {
+  kill "$preview_pid"
+  rm -f "$socket"
+}
+trap cleanup EXIT
+curl --compressed --fail --retry 10 --retry-all-errors --retry-delay 1 \
+  --unix-socket "$socket" http://localhost/ > "$template"
+BOOTSTRAP
+"$repo/tools/machine" cat "$font_file" > "$share/font.ttf" < /dev/null
+node "$repo/tools/install-preview-client.js" "$share/terminal.html" "$share/theme.json" \
+  "$share/i18n/fr.json" "$share/index.html" "$share/font.ttf"
+exec "$repo/tools/machine" ttyd --interface 0.0.0.0 --port "${FUZE_INSTALLER_PORT:-4787}" --writable --check-origin --index "$share/index.html" \
+  -t titleFixed='Installation Fuze OS (simulation)' -t fontFamily="$font" -t fontSize="$size" \
+  -t enableSixel=true -t theme="$colors" -t rendererType=dom -t disableResizeOverlay=true -t screenReaderMode=true -t disableReconnect=true "$repo/tools/install-preview" --session

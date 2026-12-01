@@ -1,0 +1,646 @@
+# Fuze's theme: every color, size and timing the desktop, the apps and the installer draw with,
+# and why. Rules every theme keeps: AGENTS.md (Design) and themes/contrast.toml.
+
+# Neutral surfaces; accents and window controls use their chosen colors. Every preset
+# passes the same contrast rules in both modes (`fuze theme check`).
+# The island stays black in both modes.
+
+[launcher]
+width = 640
+height = 560
+padding = 24
+spacing = 16
+
+[boot]
+# The Mac launcher's boot view, in points.
+head_height = 96
+# Also the size the spinner and the password field are designed at.
+spinner_size = 36
+spinner_stroke = 4.5
+gap = 28
+# Plymouth, in the screen's pixels: shares of the screen's height, as Windows lays out its boot
+# screen. The logo's middle above the screen's, the spinner's (and the disk password's) low.
+head_share = 0.16
+head_at = 0.42
+spinner_share = 0.045
+spinner_at = 0.76
+rotation_duration = 2.0
+stretch_duration = 1.5
+frames_per_second = 30
+cycle_duration = 6.0
+fade_duration = 0.18
+password_width = 240
+password_height = 44
+password_radius = 8
+password_border = 1
+
+# Two palettes with the same names; appearance.mode picks one. Apps take the same tokens whatever
+# their toolkit (ADR 0014): one gray for windows and their content, and states (destructive,
+# success, warning, error) gray too, read from their icon and words. installer_accent is the
+# installer's red on neutral surfaces (the fuze accent's), the only hue besides the accents and
+# window controls.
+[color.dark]
+installer_accent = "#ff6a55"
+control_close = "#ff5f57"
+control_minimize = "#febc2e"
+control_maximize = "#28c840"
+control_ink = "#1a1a1a"
+control_outline = "#777777"
+caption_close = "#c42b1c"
+caption_close_ink = "#ffffff"
+logo = "#ffffff"
+accent = "#ffffff"
+accent_text = "#000000"
+background = "#000000"
+surface = "#1a1a1a"
+text = "#dcdcdc"
+text_dim = "#a8a8a8"
+island = "#000000"
+island_text = "#f2f2f2"
+island_text_dim = "#a8a8a8"
+island_highlight = "#333333"
+border_active = "#ffffff"
+border_inactive = "#333333"
+shadow = "#000000aa"
+# The lock and login screens, over the wallpaper in both modes: white glass for the clock, the
+# name and the password, on a dark frosted field.
+lock_ink = "#ffffff"
+lock_field = "#0000008c"
+lock_shadow = "#00000047"
+
+# Apps (GTK, libadwaita, Qt): `fuze appearance` maps these to every named color they know.
+# Windows and their content views share `surface`, so every app shows the same gray.
+sidebar = "#242424"
+card = "#2a2a2a"
+popover = "#2e2e2e"
+# Thin shadows and separators under bars, cards and popovers.
+shade = "#00000059"
+# States keep the duotone: they read through their icon and words, not a hue.
+destructive = "#f2f2f2"
+success = "#f2f2f2"
+warning = "#f2f2f2"
+error = "#f2f2f2"
+
+# Terminal colors 0 to 15 (black, red, green, yellow, blue, magenta, cyan, white, then bright):
+# grays at four depths (commands strongest, then text, options, comments and suggestions), so a
+# terminal keeps its relief in duotone. Ghostty and the shell prompt read them.
+ansi_0 = "#3d3d3d"
+ansi_1 = "#8a8a8a"
+ansi_2 = "#9a9a9a"
+ansi_3 = "#aaaaaa"
+ansi_4 = "#909090"
+ansi_5 = "#9e9e9e"
+ansi_6 = "#b0b0b0"
+ansi_7 = "#b0b0b0"
+ansi_8 = "#a8a8a8"
+ansi_9 = "#a0a0a0"
+ansi_10 = "#b0b0b0"
+ansi_11 = "#c0c0c0"
+ansi_12 = "#a8a8a8"
+ansi_13 = "#bcbcbc"
+ansi_14 = "#d0d0d0"
+ansi_15 = "#ffffff"
+
+[color.light]
+installer_accent = "#9a0d03"
+control_close = "#ff5f57"
+control_minimize = "#febc2e"
+control_maximize = "#28c840"
+control_ink = "#1a1a1a"
+control_outline = "#777777"
+caption_close = "#c42b1c"
+caption_close_ink = "#ffffff"
+logo = "#000000"
+accent = "#000000"
+accent_text = "#ffffff"
+background = "#f2f2f2"
+surface = "#ececec"
+text = "#2a2a2a"
+text_dim = "#5a5a5a"
+island = "#000000"
+island_text = "#f2f2f2"
+island_text_dim = "#a8a8a8"
+island_highlight = "#333333"
+border_active = "#000000"
+border_inactive = "#d4d4d4"
+shadow = "#000000aa"
+lock_ink = "#ffffff"
+lock_field = "#0000008c"
+lock_shadow = "#00000047"
+
+sidebar = "#d4d4d4"
+card = "#fafafa"
+popover = "#f8f8f8"
+shade = "#00000017"
+destructive = "#1a1a1a"
+success = "#1a1a1a"
+warning = "#1a1a1a"
+error = "#1a1a1a"
+
+ansi_0 = "#2b2b2b"
+ansi_1 = "#5a5a5a"
+ansi_2 = "#4e4e4e"
+ansi_3 = "#444444"
+ansi_4 = "#5e5e5e"
+ansi_5 = "#525252"
+ansi_6 = "#3e3e3e"
+ansi_7 = "#5a5a5a"
+ansi_8 = "#6e6e6e"
+ansi_9 = "#5a5a5a"
+ansi_10 = "#4e4e4e"
+ansi_11 = "#444444"
+ansi_12 = "#5e5e5e"
+ansi_13 = "#525252"
+ansi_14 = "#3e3e3e"
+ansi_15 = "#111111"
+
+# See-through app backgrounds (appearance.translucent): how opaque the background of Settings,
+# Files, every GTK 4 app and the terminal stays, one value for all so they look alike; and how
+# opaque the sidebar is, independently of the content. Text stays solid.
+[translucency]
+apps = 0.8
+sidebar = 1.0
+
+# Corner radii, one scale for the shell, the Settings app and every app style `fuze appearance`
+# writes: small for rows, highlights and menu items, medium for controls and small cards, large
+# for cards, popovers and menus. Windows have their own (`window.radius`, a user setting).
+[radius]
+small = 8
+medium = 10
+large = 14
+
+[window]
+decoration = "hyprland"
+control_style = "monochrome"
+titlebar_height = 32
+titlebar_padding = 12
+titlebar_button_size = 12
+titlebar_button_gap = 8
+caption_button_width = 46
+caption_button_height = 32
+caption_icon_size = 10
+control_stroke = 1
+control_outline_width = 0.5
+control_icon_size = 6
+headerbar_padding = 6
+# The close button of the default style: libadwaita's own, a tinted circle round its icon, so an
+# app that keeps its own theme (a Flatpak) and the others read the same.
+close_button_size = 24
+close_icon_size = 16
+close_circle_padding = 2
+close_fill = 0.1
+close_fill_hover = 0.15
+close_fill_pressed = 0.3
+gap_inner = 6
+gap_outer = 12
+border = 2
+# Corner radius, in pixels, the curve softened by
+# hyprland.decoration.rounding_power.
+radius = 10
+
+[shadow]
+enabled = true
+range = 12
+power = 3
+
+[blur]
+# What shows through a translucent background (the terminal's) is blurred, a 10 px radius
+# twice. More passes smear it into an opaque-looking gray. Measured in the VM (ADR 0019): over
+# windows tiled on the wallpaper the blur is worked out once, no cost seen.
+enabled = true
+size = 10
+passes = 2
+
+# Every motion of the desktop, by role, for the shell, Hyprland and Settings alike (ADR 0043):
+# durations here, curves in [animation.curve], springs in [animation.spring]. `fuze config
+# export` gives each engine its own units. The values are those the desktop moved with before
+# the vocabulary; near ones are merged when their motion is tuned.
+[animation]
+enabled = true
+# Multiplies every animation duration: 1.0 is the designed pace, lower is faster.
+pace = 1.0
+# Durations, in milliseconds.
+# Island content waiting for its shape (a third of it), the control card's edge, the autohidden
+# dock sliding in.
+morph = 450
+# The autohidden dock sliding away (curve.out): quicker than it came.
+hide = 250
+# Crossfade of the island content between two states.
+fade = 160
+# How long the pointer may be away from what it opened (launcher, history, track, control
+# panel) before it closes, in milliseconds.
+leave_delay = 400
+# Hover in lists and menus: one fill travels to the item under the pointer (curve.hover), in
+# hover_move; it fades in where it first appears, in hover_fade.
+hover_move = 200
+hover_fade = 150
+# Switching workspaces (Hyprland's styles): "slide" sideways, "slidevert" up and down, "fade",
+# or "slidefade" (a short slide that fades).
+workspace = "slide"
+# How far it goes past its place before settling: "none", "slight" or "strong".
+workspace_bounce = "slight"
+# A digit of the lock screen's clock giving way to the next.
+digit = 420
+# The password field shaking off a wrong password.
+shake = 250
+# The lock and login screens coming and going: the picture blurring and the glass appearing.
+lock = 400
+# Idle, the screens fading to black before they turn off (and lock, behind the black): long
+# enough to notice and move, as a Mac dims before its display sleeps.
+idle_fade = 3000
+# The desktop and lock pictures crossfading to another (curve.in_out).
+wallpaper = 400
+# A small change in place: a line of text giving way to the next, a button lighting up.
+quick = 200
+# A control held down shrinks to press_scale and comes back on release, both in press on curve.out.
+press = 160
+press_scale = 0.97
+# The island's round buttons come out one after the other, this much apart.
+bubble_stagger = 50
+# The history's cards that "Show all" reveals arrive one after the other, this much apart.
+card_stagger = 40
+# Dock names fading and rising, the dot of the app in front stretching; an app being opened hops
+# for one and a half of it.
+settle = 220
+# A window going into its dock icon and coming back (dock.minimize_effect).
+minimize = 550
+# Hyprland: windows opening, closing, moving, fading; layers (the shell's surfaces) fading;
+# switching workspaces; showing a pad; anything else it animates (borders).
+window_open = 410
+window_close = 150
+window_move = 480
+window_fade = 300
+layer = 200
+workspace_switch = 250
+pad = 150
+other = 150
+
+# Curves, cubic Bezier (x1, y1, x2, y2).
+[animation.curve]
+# Strong ease-out: Hyprland's fades, layers, pads, borders and windows closing; the dock's names,
+# dots and autohidden dock leaving; a pressed control.
+out = [0.23, 1.0, 0.32, 1.0]
+# Island content crossfading.
+fade = [0.2, 0.0, 0.0, 1.0]
+# The hover fill travelling: it goes 56 % past its target before settling (open question in #115).
+hover = [0.34, 1.56, 0.64, 1.0]
+# The standard ease-out: a line of text swapping, a GTK slider.
+ease_out = [0.0, 0.0, 0.58, 1.0]
+# The lock screen's picture blurring in and out; a picture crossfading to another.
+in_out = [0.455, 0.03, 0.515, 0.955]
+# The autohidden dock coming in, 0.8 past its place at most.
+enter = [0.3333, 1.2667, 0.6667, 1.0]
+# An app being opened: its icon rises, then falls back.
+rise = [0.3333, 0.6667, 0.6667, 1.0]
+fall = [0.3333, 0.0, 0.6667, 0.3333]
+
+# Switching workspaces, by how far it goes past its place (animation.workspace_bounce).
+[animation.curve.workspace]
+none = [0.05, 0.9, 0.1, 1.0]
+slight = [0.05, 0.9, 0.1, 1.015]
+strong = [0.05, 0.9, 0.1, 1.05]
+
+# Springs, as Motion gives them: the time they take to settle, in milliseconds, and how much they
+# bounce (0 for none). They keep their speed when a new target interrupts them.
+[animation.spring]
+# The island and the launcher's field changing shape: Motion's layout spring.
+morph = { duration = 500, bounce = 0.2 }
+# The control card's edge.
+card = { duration = 450, bounce = 0.2 }
+# The island's round buttons coming out of the field.
+bubble = { duration = 800, bounce = 0.2 }
+# Hyprland's windows opening and moving: its own default spring.
+window = { duration = 590, bounce = 0.215 }
+# Toggles and the workspace dots.
+toggle = { duration = 378, bounce = 0.033 }
+# Dock icons swelling under the pointer and the row making room, as it comes, moves and goes.
+grow = { duration = 220, bounce = 0 }
+
+[scratchpad]
+# Share of the screen a pad covers.
+size = 0.82
+
+# Weights in use: 400, 500, 600 and 700, no other.
+[font]
+# Inter: the closest open (OFL) match to the macOS system font, with an optical size axis that
+# draws text at small sizes and display at large ones.
+ui = "Inter"
+# Large type (the lock screen's clock and date): Montserrat, the bold face of the channel's
+# thumbnail labels.
+display = "Montserrat"
+# The Nerd Font build: the same letters, plus the icons prompts and terminal tools draw.
+mono = "JetBrainsMono Nerd Font Mono"
+# Symbols the text fonts lack (⏺, ⏵, ⬤), drawn as text: without it they fall to the emoji font
+# and turn into colored tiles.
+symbols = "Noto Sans Symbols 2"
+# Emoji: Google's Noto Color Emoji (OFL), chosen by the maintainer (ADR 0057). Each text family
+# falls back to it, after the symbols, before any other emoji font.
+emoji = "Noto Color Emoji"
+# The one text size, in logical pixels at scale 1: macOS's body text (13 pt there, 13 px here).
+# Every other size is a share of it, so the user's one size setting moves them all together.
+# Consumers read them in pixels as theme.font.px.<name> (`fuze config export` works them out).
+size = 13
+# The text size the lengths drawn around text (the bar and its island, icons, sliders) are given
+# for: they grow and shrink with font.size from it, so the bar always fits its text.
+lengths_at = 13
+# Code and terminals: two steps above the interface text (15 at 13), the size measured as
+# most comfortable on a 27" 1440p screen.
+mono_scale = 1.154
+
+# The type ramp, as macOS's text styles at body 13: 26, 22, 17, 15, 13, 13, 12,
+# 11, 10. Use a name, never `size - 2`.
+[font.scale]
+large_title = 2.0
+title1 = 1.692
+title2 = 1.308
+title3 = 1.154
+headline = 1.0
+body = 1.0
+callout = 0.923
+subheadline = 0.846
+caption = 0.769
+# The lock and login screens' clock.
+clock = 13.5
+
+# The terminal (Ghostty): space around the text, extra line height as a share of a line, the
+# height of the Fuze head it greets with, in lines. Its background's opacity is the apps' one
+# (translucency.apps).
+[terminal]
+padding_x = 16
+padding_y = 12
+line_height = 0.08
+# The Fuze head greeting a new terminal, in text rows: small enough to fit a narrow window,
+# where it shows alone, without its time and date, rather than wrap and break.
+logo_rows = 6
+
+[island]
+# One height for the island and the capsules beside it (workspace drops, status): the bar reads
+# as one line.
+height = 34
+# Extra pointer reach around the bar shapes; their visible size stays unchanged.
+hover_margin = 6
+padding = 14
+gap = 10
+launcher_rows = 8
+row_height = 32
+notification_width = 380
+# Widest an island state that keeps to one line (a notification, a password, a track) may grow:
+# past it, its words are cut short rather than the island growing taller.
+line_width = 460
+# Width of the resting search field and its shortcut buttons together (Spotlight's row).
+search_width = 408
+# How long a level change (volume, brightness) stays shown, in milliseconds.
+osd_hold = 1500
+# Album art in the island, at rest beside the search field.
+artwork = 22
+# Album art on the player card: its main picture, as tall as the title, the artist and the controls.
+media_artwork = 64
+# Control panel opened from the status capsule.
+panel_width = 340
+# The notification history scrolls past this share of the screen height: kept short so the
+# bar's surface (reach) stays well under the whole screen.
+list_share = 0.4
+# How far down the bar's surface reaches, as a share of the screen height. It never resizes (a
+# surface that resizes blinks), so it holds the notification history (list_share) and the
+# springs' overshoot; a taller card scrolls inside it. Hyprland redraws all of it at each frame
+# of the island: the whole screen cost up to twice as much (#125).
+reach = 0.6
+
+# Every slider of the desktop and its apps (the island's levels, Settings, GTK apps): a track
+# with no knob, filled up to the level, that thickens by `grow` while hovered or dragged.
+[slider]
+height = 8
+grow = 1.25
+# The empty part of the track: this share of the text color. The filled part is the accent.
+track = 0.15
+
+[workspaces]
+padding = 8
+width = 8
+active_width = 20
+height = 8
+# A new drop grows from this size as it fades in; a closed one shrinks back to it.
+appear_scale = 0.9
+
+[toggle]
+width = 38
+height = 22
+padding = 3
+stretch = 0.22
+velocity = 5
+
+[dock]
+# Space between the icons and the dock's edge, and between two icons.
+padding = 8
+gap = 6
+# Dot under an open app.
+indicator = 4
+# How many icons away magnification fades out.
+reach = 2.5
+# Wait before an autohidden dock slides away, in milliseconds.
+hide_delay = 400
+# An app being opened hops by this share of an icon until its window shows, and clicks on it
+# wait at most this many milliseconds.
+hop = 0.3
+launch_guard = 4000
+# App tiles: corner radius, as a share of the tile.
+tile_radius = 0.26
+menu_width = 240
+# Room above the dock for its menu, in pixels.
+menu_height = 320
+# An icon held down darkens by this much, as on macOS, rather than shrinking.
+press_dim = 0.3
+
+[cursor]
+name = "Adwaita"
+size = 24
+
+[icons]
+# MacTahoe apps and folders, shipped by fuze-app-icons.
+name = "FuzeApps"
+
+# The accent GNOME's own settings name for GTK apps (org.gnome.desktop.interface accent-color):
+# only its nine names pass, so each accent below names its nearest.
+[gnome]
+accent = "slate"
+
+[icon]
+# One size per use, in logical pixels: the bar and its menus, their small buttons and the
+# player's middle one, the Settings rows and sidebar, a tile's mark.
+size = 16
+small = 12
+medium = 14
+settings = 18
+large = 24
+# A mark on a glyph's lower right corner (the lock of a secured Wi-Fi network), as a share of the
+# glyph, as Android marks it: half outside a bare glyph, on the rim of a glyph's disc.
+badge = 0.5
+# How visible a signal's missing bars stay, as a share of the glyph's color.
+dim = 0.3
+# Stroke weight in a 24-unit box: Phosphor Bold's 24 in its 256 grid.
+stroke = 2.25
+
+# The Fuze brand, apart from the duotone interface (theme check leaves it alone): the terminal
+# greets with the head in the logo's red, and on a dark terminal in its light version, same hue;
+# paper is the ground around a wallpaper that leaves bands, and the app icon's tile.
+[brand]
+red = "#d31201"
+red_on_dark = "#ff6a55"
+paper = "#ffffff"
+# The logo's height above Settings > About, in pixels.
+about_logo = 40
+
+[brand.app_icon]
+canvas = 1024
+tile = 824
+radius = 184
+head_height = 560
+
+# Fuze's own drawings among the MacTahoe app icons (Files, Settings, ADR 0065), on the pack's grid:
+# its square, its tile and corners as measured in the pack, the F as tall as on the Mac icon. A
+# light rim keeps a dark tile apart from a dark wallpaper: as thick as the terminal's in the pack,
+# in the middle of its gradient, flat.
+[brand.pack_icon]
+canvas = 16.933
+tile = 14.817
+radius = 3.44
+head_height = 10.07
+rim = 0.53
+rim_color = "#a3aeb1"
+
+# The lock and login screens: Fuze's picture behind them when none is chosen (a folder of
+# rootfs/usr/share/fuze/wallpapers). The clock this far down the screen and the password field this far
+# up, as shares of its height; the field's size; how much of the white ink the clock and the date
+# let through, so the wallpaper shows in them like glass; and how much closer than the font sets
+# them its digits sit, in pixels; the account's round picture, large above the field and small in
+# the login screen's list of accounts.
+[lock]
+picture = "3-le-pc"
+clock_top = 0.085
+field_bottom = 0.09
+field_width = 300
+ink_opacity = 0.62
+digit_overlap = 7
+avatar = 72
+picker_avatar = 28
+
+# Fuze's red, the default: the logo's #d31201 holds only 5.45 against white, under the 7 accent
+# text needs, so it is lightened in dark mode and darkened to the logo's dark ray in light mode.
+[accents.fuze]
+gnome = "red"
+icons = "FuzeApps-red"
+[accents.fuze.dark]
+accent = "#ff6a55"
+accent_text = "#000000"
+[accents.fuze.light]
+accent = "#9a0d03"
+accent_text = "#ffffff"
+
+[accents.slate]
+gnome = "slate"
+
+[accents.blue]
+gnome = "blue"
+icons = "FuzeApps-blue"
+[accents.blue.dark]
+accent = "#92b4ff"
+accent_text = "#000000"
+[accents.blue.light]
+accent = "#164997"
+accent_text = "#ffffff"
+
+[accents.purple]
+gnome = "purple"
+icons = "FuzeApps-purple"
+[accents.purple.dark]
+accent = "#c3a4ef"
+accent_text = "#000000"
+[accents.purple.light]
+accent = "#653292"
+accent_text = "#ffffff"
+
+[accents.red]
+gnome = "red"
+icons = "FuzeApps-red"
+[accents.red.dark]
+accent = "#ffa0a0"
+accent_text = "#000000"
+[accents.red.light]
+accent = "#942c34"
+accent_text = "#ffffff"
+
+[accents.orange]
+gnome = "orange"
+icons = "FuzeApps-orange"
+[accents.orange.dark]
+accent = "#f5b07a"
+accent_text = "#000000"
+[accents.orange.light]
+accent = "#873d0e"
+accent_text = "#ffffff"
+
+[accents.yellow]
+gnome = "yellow"
+icons = "FuzeApps-yellow"
+[accents.yellow.dark]
+accent = "#e2cb75"
+accent_text = "#000000"
+[accents.yellow.light]
+accent = "#685200"
+accent_text = "#ffffff"
+
+[accents.green]
+gnome = "green"
+icons = "FuzeApps-green"
+[accents.green.dark]
+accent = "#a0c998"
+accent_text = "#000000"
+[accents.green.light]
+accent = "#285f2d"
+accent_text = "#ffffff"
+
+# A picture-in-picture video floats in the top right corner, under the bar (pip.lua): this share
+# of the screen's width, at 16:9.
+[pip]
+width = 0.25
+
+[accounts]
+authentication_width = 720
+authentication_height = 760
+
+[contacts]
+window_width = 920
+window_height = 720
+sidebar_width = 240
+gap = 12
+
+[installer]
+preview_font_family = "Liberation Mono"
+preview_font_file = "/usr/share/fonts/liberation/LiberationMono-Regular.ttf"
+preview_font_scale = 1.154
+width = 108
+height = 38
+margin = 3
+panel_padding = 3
+sidebar_width = 24
+sidebar_min_width = 96
+brand_y = 3
+logo_columns = 17
+logo_rows = 7
+nav_y = 15
+nav_gap = 2
+header_height = 7
+compact_header_height = 6
+footer_height = 4
+field_height = 3
+button_width = 14
+button_height = 3
+button_padding_y = 1
+double_click_ms = 400
+row_height = 2
+compact_height = 30
+title_y = 3
+compact_title_y = 2
+title_height = 2
+list_gap = 1
+summary_label_width = 29

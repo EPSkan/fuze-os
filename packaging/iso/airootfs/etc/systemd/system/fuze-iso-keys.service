@@ -1,0 +1,11 @@
+[Unit]
+Description=Trust the installer's package repository
+Before=getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/fuze-iso-keys
+
+[Install]
+WantedBy=multi-user.target

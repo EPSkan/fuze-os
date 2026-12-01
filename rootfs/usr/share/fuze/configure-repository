@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+if ! declare -F fuze_tr >/dev/null; then
+  # shellcheck source=rootfs/usr/share/fuze/i18n.sh
+  source "$(dirname -- "${BASH_SOURCE[0]}")/i18n.sh"
+fi
+
+root=${1:-/}
+config=$root/etc/pacman.conf
+snippet=$root/etc/pacman.conf.d/10-fuze.conf
+include='Include = /etc/pacman.conf.d/10-fuze.conf'
+
+# Pacman stops looking once an earlier repository has the installed package. Our replacement
+# compositor must be considered before Arch's, including during an ordinary system upgrade.
+if [[ ! -f $snippet ]]; then
+  repository=$(awk '
+    /^\[fuze\]/ { selected = 1 }
+    selected && /^\[/ && !/^\[fuze\]/ { exit }
+    selected { print }
+  ' "$config")
+  if [[ -z $repository ]]; then
+    [[ -n ${2:-} ]] || { fuze_tr "Fuze package repository is missing" >&2; exit 1; }
+    repository=$(printf '[fuze]\nSigLevel = %s\nServer = %s\n' "${3:-Required DatabaseOptional}" "$2")
+  fi
+  mkdir -p "$(dirname "$snippet")"
+  printf '%s\n' "$repository" > "$snippet"
+  chmod 644 "$snippet"
+fi
+
+scratch=$(mktemp "$root/etc/pacman.conf.XXXXXX")
+trap 'rm -f "$scratch"' EXIT
+awk -v repository_include="$include" '
+  /^\[/ { selected = /^\[fuze\]/ }
+  selected || $0 == repository_include { next }
+  !inserted && /^\[/ && !/^\[options\]/ { print repository_include; inserted = 1 }
+  { print }
+  END { if (!inserted) print repository_include }
+' "$config" > "$scratch"
+cat "$scratch" > "$config"

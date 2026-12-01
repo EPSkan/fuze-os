@@ -1,0 +1,20 @@
+#!/bin/bash
+# summary: The zenity spotify-launcher finds while it updates in the background: progress goes to the island.
+# Only fuze-spotify-update.service puts this folder first on its PATH (ADR 0056). The service
+# ends the activity when it stops: the launcher kills its zenity once the download is over.
+set -euo pipefail
+
+if [[ " $* " == *" --progress "* ]]; then
+  fuze-shell ipc call activity start "$(fuze i18n tr "Downloading Spotify")" >/dev/null 2>&1 || true
+  while read -r percent; do
+    [[ $percent =~ ^[0-9]+$ ]] || continue
+    printf -v level '%d.%02d' $(( percent / 100 )) $(( percent % 100 ))
+    # Cancelled in the island: the launcher has no cancel of its own, it stops.
+    if [[ $(fuze-shell ipc call activity progress "$level" 2>/dev/null) == true ]]; then
+      kill "$PPID"
+      exit
+    fi
+  done
+else
+  printf '%s\n' "$*" >&2
+fi

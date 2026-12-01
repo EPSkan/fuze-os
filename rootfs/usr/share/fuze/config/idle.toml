@@ -1,0 +1,11 @@
+# Minutes without input, on battery and plugged in (ADR 0053): the screens fade out and lock, then
+# turn off, then the computer sleeps, locked. 0 never does it. A VM never sleeps on its own.
+[battery]
+lock_after = 3
+screen_off_after = 5
+sleep_after = 15
+
+[plugged]
+lock_after = 10
+screen_off_after = 15
+sleep_after = 30

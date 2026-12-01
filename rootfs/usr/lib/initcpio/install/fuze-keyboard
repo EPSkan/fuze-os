@@ -1,0 +1,15 @@
+# Keep the chosen XKB layout for the disk password, including non-Latin layouts.
+
+build() (
+  file=$BUILDROOT/etc/vconsole.conf
+  [[ -f $file ]] || exit 0
+  XKBLAYOUT="" XKBVARIANT=""
+  # shellcheck source=/dev/null
+  . "$file"
+  [[ -n $XKBLAYOUT ]] || exit 0
+  xkbcli compile-keymap --layout "$XKBLAYOUT" --variant "$XKBVARIANT" >/dev/null || exit 1
+)
+
+help() {
+  echo "Validates the keyboard layout used by the disk passphrase prompt."
+}

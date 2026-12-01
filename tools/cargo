@@ -1,0 +1,16 @@
+#!/bin/bash
+# summary: Run cargo inside the build machine (tools/machine), which has the Rust toolchain: tools/cargo [cli|settings] <args>.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+crate=cli target=cargo
+if [[ ${1:-} == settings ]]; then
+  crate=settings target=cargo-settings
+  shift
+elif [[ ${1:-} == cli ]]; then
+  shift
+fi
+# OrbStack can serve a file edited on the Mac a moment ago from its cache (docs/pitfalls.md).
+sleep 1
+printf -v args '%q ' "$@"
+exec "$repo/tools/machine" bash -c "cd '$repo/$crate' && CARGO_TARGET_DIR='$repo/target/$target' cargo $args"

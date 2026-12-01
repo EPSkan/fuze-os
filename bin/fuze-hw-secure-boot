@@ -1,0 +1,18 @@
+#!/bin/bash
+# summary: Exit 0 when UEFI Secure Boot is enabled, 1 when disabled, 2 when its state is unknown.
+set -euo pipefail
+
+variables=/sys/firmware/efi/efivars
+[[ -r $variables && -x $variables ]] || exit 2
+findmnt -n -t efivarfs --mountpoint "$variables" > /dev/null || exit 2
+
+for variable in "$variables"/SecureBoot-*; do
+  [[ -e $variable ]] || exit 1
+  [[ -r $variable ]] || exit 2
+  case $(od -An -t u1 -j4 -N1 "$variable" | tr -d ' ') in
+    1) exit 0 ;;
+    0) exit 1 ;;
+  esac
+  exit 2
+done
+exit 2

@@ -1,0 +1,5 @@
+#!/bin/bash
+# summary: Open the Fuze session through uwsm, its start-up messages going to the journal, not the screen.
+set -euo pipefail
+
+exec systemd-cat --identifier=fuze-login uwsm start -e -D Hyprland -- fuze-session

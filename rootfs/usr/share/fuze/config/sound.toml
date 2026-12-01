@@ -1,0 +1,4 @@
+# Play Fuze's intro jingle (sounds/login.ogg) once each session opens.
+login = true
+# Play a line of Fuze's at each desktop event: a notification, a screenshot, the lock… (ADR 0062).
+effects = true

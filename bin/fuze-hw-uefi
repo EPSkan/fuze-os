@@ -1,0 +1,5 @@
+#!/bin/bash
+# summary: Exit 0 when Linux was booted through UEFI, 1 otherwise.
+set -euo pipefail
+
+[[ -d /sys/firmware/efi ]]

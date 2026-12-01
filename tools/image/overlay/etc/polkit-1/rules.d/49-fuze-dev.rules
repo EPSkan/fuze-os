@@ -1,0 +1,8 @@
+// Dev image only: the acceptance tests change accounts, the clock, the name and the language
+// without a person at the password prompt. The prompt itself is tested with pkexec (island test).
+polkit.addRule(function (action, subject) {
+  var unattended = /^(org\.freedesktop\.(accounts|hostname1|timedate1|locale1)\.|be\.fuze\.root$)/;
+  if (subject.user == "dev" && unattended.test(action.id)) {
+    return polkit.Result.YES;
+  }
+});

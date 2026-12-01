@@ -1,0 +1,43 @@
+pkgname=fuze-wireplumber
+pkgver=0.5.15
+pkgrel=1
+pkgdesc='WirePlumber audio session manager validated for Fuze OS'
+arch=(aarch64 x86_64)
+url=https://pipewire.pages.freedesktop.org/wireplumber/
+license=(MIT)
+depends=(glib2 glibc libpipewire lua systemd-libs)
+makedepends=(meson glib2-devel)
+provides=("wireplumber=$pkgver" pipewire-session-manager)
+conflicts=(wireplumber)
+replaces=(wireplumber)
+options=(!debug)
+_commit=bc4fa8f5e84806f86530c97cb35283eecc3ec081
+source=("wireplumber-$pkgver.tar.gz::https://github.com/PipeWire/wireplumber/archive/$_commit.tar.gz")
+sha256sums=(26707ceace5fa1287bf0c278963d95a58086d8e3b3d5315c7f5b62ed3033554f)
+
+build() {
+  arch-meson "wireplumber-$_commit" build \
+    --libdir=lib/fuze-wireplumber \
+    -Dc_link_args=-Wl,-rpath,/usr/lib/fuze-wireplumber \
+    -Dsystem-lua=true \
+    -Dintrospection=disabled \
+    -Ddoc=disabled \
+    -Delogind=disabled \
+    -Dsystemd=enabled \
+    -Dsystemd-user-unit-dir=/usr/lib/systemd/user
+  meson compile -C build
+}
+
+check() {
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -d "$pkgdir/usr/lib/systemd/user/pipewire.service.wants"
+  ln -s ../wireplumber.service "$pkgdir/usr/lib/systemd/user/pipewire.service.wants/wireplumber.service"
+  ln -s wireplumber.service "$pkgdir/usr/lib/systemd/user/pipewire-session-manager.service"
+  # Keep the distribution's public client library and development files independent.
+  rm -r "$pkgdir/usr/include" "$pkgdir/usr/lib/fuze-wireplumber/pkgconfig"
+  install -Dm644 "wireplumber-$_commit/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,4 @@
+# Packages installed on aarch64 only.
+
+# Signing keys of the Arch Linux ARM builders: without them pacman refuses every update.
+archlinuxarm-keyring

@@ -1,0 +1,194 @@
+diff --git a/src/desktop/view/Window.cpp b/src/desktop/view/Window.cpp
+index 8836f73..37c9637 100644
+--- a/src/desktop/view/Window.cpp
++++ b/src/desktop/view/Window.cpp
+@@ -1388,6 +1388,10 @@ void CWindow::activate(bool force) {
+ }
+ 
+ void CWindow::onUpdateState() {
++    const auto requestsMinimize = m_xdgSurface ? m_xdgSurface->m_toplevel->m_state.requestsMinimize : m_xwaylandSurface->m_state.requestsMinimize;
++    if (m_isMapped && requestsMinimize.has_value())
++        g_pEventManager->postEvent(SHyprIPCEvent{.event = "minimized", .data = std::format("{:x},{}", rc<uintptr_t>(this), requestsMinimize.value() ? 1 : 0)});
++
+     std::optional<bool>      requestsFS = m_xdgSurface ? m_xdgSurface->m_toplevel->m_state.requestsFullscreen : m_xwaylandSurface->m_state.requestsFullscreen;
+     std::optional<MONITORID> requestsID = m_xdgSurface ? m_xdgSurface->m_toplevel->m_state.requestsFullscreenMonitor : MONITOR_INVALID;
+     std::optional<bool>      requestsMX = m_xdgSurface ? m_xdgSurface->m_toplevel->m_state.requestsMaximize : m_xwaylandSurface->m_state.requestsMaximize;
+diff --git a/src/layout/supplementary/DragController.cpp b/src/layout/supplementary/DragController.cpp
+index d73a3a8..190dce9 100644
+--- a/src/layout/supplementary/DragController.cpp
++++ b/src/layout/supplementary/DragController.cpp
+@@ -83,6 +83,9 @@ bool CDragStateController::updateDragWindow() {
+     const auto DRAGGINGTARGET = m_target.lock();
+     const bool WAS_FULLSCREEN = DRAGGINGTARGET->window() ? Fullscreen::controller()->isFullscreen(DRAGGINGTARGET->window()) : false;
+ 
++    const auto PRE_DRAG_BOX = DRAGGINGTARGET->window()->getWindowMainSurfaceBox();
++    const auto GRAB_CURSOR = m_beginDragSizeXY == Vector2D{} ? g_pInputManager->getMouseCoordsInternal() : m_beginDragXY;
++
+     if (m_dragThresholdReached) {
+         if (WAS_FULLSCREEN) {
+             Log::logger->log(Log::DEBUG, "Dragging a fullscreen window");
+@@ -99,19 +102,27 @@ bool CDragStateController::updateDragWindow() {
+         }
+     }
+ 
++    const auto PLACE_AT_GRAB = [&](const SP<ITarget>& target) {
++        const auto CURSOR = g_pInputManager->getMouseCoordsInternal();
++        const auto SIZE = target->position().size();
++        const auto LOCAL = GRAB_CURSOR - PRE_DRAG_BOX.pos();
++        const Vector2D GRAB = {std::clamp(LOCAL.x / PRE_DRAG_BOX.w, 0.0, 1.0) * SIZE.x,
++                              std::min(LOCAL.y, SIZE.y)};
++        target->setPositionGlobal(CBox{CURSOR - GRAB, SIZE});
++    };
++
+     m_draggingTiled                   = false;
+     m_draggingWindowOriginalFloatSize = DRAGGINGTARGET->lastFloatingSize();
+ 
+     if (WAS_FULLSCREEN && DRAGGINGTARGET->floating() && m_dragThresholdReached) {
+-        const auto MOUSECOORDS = g_pInputManager->getMouseCoordsInternal();
+-        DRAGGINGTARGET->setPositionGlobal(CBox{MOUSECOORDS - DRAGGINGTARGET->position().size() / 2.F, DRAGGINGTARGET->position().size()});
++        PLACE_AT_GRAB(DRAGGINGTARGET);
+     } else if (!DRAGGINGTARGET->floating() && m_dragMode == MBIND_MOVE) {
+         Vector2D MINSIZE = DRAGGINGTARGET->minSize().value_or(Vector2D{MIN_WINDOW_SIZE, MIN_WINDOW_SIZE});
+         DRAGGINGTARGET->rememberFloatingSize((DRAGGINGTARGET->position().size() * 0.8489).clamp(MINSIZE, Vector2D{}).floor());
+ 
+         if (m_dragThresholdReached) {
+-            DRAGGINGTARGET->setPositionGlobal(CBox{g_pInputManager->getMouseCoordsInternal() - DRAGGINGTARGET->position().size() / 2.F, DRAGGINGTARGET->position().size()});
+             g_layoutManager->changeFloatingMode(DRAGGINGTARGET);
++            PLACE_AT_GRAB(DRAGGINGTARGET);
+             m_draggingTiled = true;
+         }
+     }
+diff --git a/src/protocols/ServerDecorationKDE.cpp b/src/protocols/ServerDecorationKDE.cpp
+index 1db5a0c..a0bc5db 100644
+--- a/src/protocols/ServerDecorationKDE.cpp
++++ b/src/protocols/ServerDecorationKDE.cpp
+@@ -18,7 +18,6 @@ CServerDecorationKDE::CServerDecorationKDE(SP<COrgKdeKwinServerDecoration> resou
+         m_requestsSent++;
+     });
+ 
+-    // we send this and ignore request_mode.
+     auto sendMode = kdeDefaultModeCSD();
+     m_resource->sendMode(sendMode);
+     m_mostRecentlySent = sendMode;
+@@ -33,7 +32,7 @@ uint32_t CServerDecorationKDE::kdeDefaultModeCSD() {
+ }
+ 
+ uint32_t CServerDecorationKDE::kdeModeOnRequestCSD(uint32_t modeRequestedByClient) {
+-    return kdeDefaultModeCSD();
++    return modeRequestedByClient <= ORG_KDE_KWIN_SERVER_DECORATION_MANAGER_MODE_SERVER ? modeRequestedByClient : kdeDefaultModeCSD();
+ }
+ 
+ uint32_t CServerDecorationKDE::kdeModeOnReleaseCSD() {
+@@ -50,7 +49,6 @@ void CServerDecorationKDEProtocol::bindManager(wl_client* client, void* data, ui
+ 
+     RESOURCE->setCreate([this](COrgKdeKwinServerDecorationManager* pMgr, uint32_t id, wl_resource* pointer) { this->createDecoration(pMgr, id, pointer); });
+ 
+-    // send default mode of SSD, as Hyprland will never ask for CSD. Screw Gnome and GTK.
+     RESOURCE->sendDefaultMode(kdeDefaultManagerModeCSD());
+ }
+ 
+@@ -77,3 +75,11 @@ void CServerDecorationKDEProtocol::createDecoration(COrgKdeKwinServerDecorationM
+         return;
+     }
+ }
++
++bool CServerDecorationKDEProtocol::serverSideFor(CWLSurfaceResource* surface) const {
++    for (const auto& decoration : m_decos) {
++        if (decoration->m_surf.get() == surface)
++            return decoration->m_mostRecentlySent == ORG_KDE_KWIN_SERVER_DECORATION_MANAGER_MODE_SERVER;
++    }
++    return false;
++}
+diff --git a/src/protocols/ServerDecorationKDE.hpp b/src/protocols/ServerDecorationKDE.hpp
+index 7eb2395..07b5ff1 100644
+--- a/src/protocols/ServerDecorationKDE.hpp
++++ b/src/protocols/ServerDecorationKDE.hpp
+@@ -32,6 +32,8 @@ class CServerDecorationKDEProtocol : public IWaylandProtocol {
+   public:
+     CServerDecorationKDEProtocol(const wl_interface* iface, const int& ver, const std::string& name);
+ 
++    bool serverSideFor(CWLSurfaceResource* surface) const;
++
+     virtual void bindManager(wl_client* client, void* data, uint32_t ver, uint32_t id);
+ 
+   private:
+diff --git a/src/protocols/XDGDecoration.cpp b/src/protocols/XDGDecoration.cpp
+index e711ab3..ca80b45 100644
+--- a/src/protocols/XDGDecoration.cpp
++++ b/src/protocols/XDGDecoration.cpp
+@@ -1,4 +1,5 @@
+ #include "XDGDecoration.hpp"
++#include "XDGShell.hpp"
+ #include <algorithm>
+ 
+ CXDGDecoration::CXDGDecoration(SP<CZxdgToplevelDecorationV1> resource_, wl_resource* toplevel) : m_resource(resource_), m_toplevelResource(toplevel) {
+@@ -16,7 +17,7 @@ CXDGDecoration::CXDGDecoration(SP<CZxdgToplevelDecorationV1> resource_, wl_resou
+             default: modeString = "INVALID"; break;
+         }
+ 
+-        LOGM(Log::DEBUG, "setMode: {}. {} MODE_SERVER_SIDE as reply.", modeString, (mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE ? "Sending" : "Ignoring and sending"));
++        LOGM(Log::DEBUG, "setMode: {}", modeString);
+         auto sendMode = xdgModeOnRequestCSD(mode);
+         m_resource->sendConfigure(sendMode);
+         mostRecentlySent      = sendMode;
+@@ -41,7 +42,7 @@ zxdgToplevelDecorationV1Mode CXDGDecoration::xdgDefaultModeCSD() {
+ }
+ 
+ zxdgToplevelDecorationV1Mode CXDGDecoration::xdgModeOnRequestCSD(uint32_t modeRequestedByClient) {
+-    return xdgDefaultModeCSD();
++    return modeRequestedByClient == ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE : xdgDefaultModeCSD();
+ }
+ 
+ zxdgToplevelDecorationV1Mode CXDGDecoration::xdgModeOnReleaseCSD() {
+@@ -92,3 +93,11 @@ void CXDGDecorationProtocol::onGetDecoration(CZxdgDecorationManagerV1* pMgr, uin
+         return;
+     }
+ }
++
++std::optional<bool> CXDGDecorationProtocol::serverSideFor(CXDGToplevelResource* toplevel) const {
++    for (const auto& [resource, decoration] : m_decorations) {
++        if (CXDGToplevelResource::fromResource(resource).get() == toplevel)
++            return decoration->mostRecentlySent == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
++    }
++    return std::nullopt;
++}
+diff --git a/src/protocols/XDGDecoration.hpp b/src/protocols/XDGDecoration.hpp
+index 7e8b6ab..b99a003 100644
+--- a/src/protocols/XDGDecoration.hpp
++++ b/src/protocols/XDGDecoration.hpp
+@@ -1,10 +1,13 @@
+ #pragma once
+ 
+ #include <vector>
++#include <optional>
+ #include <unordered_map>
+ #include "WaylandProtocol.hpp"
+ #include "xdg-decoration-unstable-v1.hpp"
+ 
++class CXDGToplevelResource;
++
+ class CXDGDecoration {
+   public:
+     CXDGDecoration(SP<CZxdgToplevelDecorationV1> resource_, wl_resource* toplevel);
+@@ -28,6 +31,8 @@ class CXDGDecorationProtocol : public IWaylandProtocol {
+   public:
+     CXDGDecorationProtocol(const wl_interface* iface, const int& ver, const std::string& name);
+ 
++    std::optional<bool> serverSideFor(CXDGToplevelResource* toplevel) const;
++
+     virtual void bindManager(wl_client* client, void* data, uint32_t ver, uint32_t id);
+ 
+   private:
+diff --git a/src/protocols/XDGShell.cpp b/src/protocols/XDGShell.cpp
+index d3d2f4d..4245efe 100644
+--- a/src/protocols/XDGShell.cpp
++++ b/src/protocols/XDGShell.cpp
+@@ -169,6 +169,8 @@ CXDGToplevelResource::CXDGToplevelResource(SP<CXdgToplevel> resource_, SP<CXDGSu
+         *p     = XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN;
+         p      = sc<uint32_t*>(wl_array_add(&arr, sizeof(uint32_t)));
+         *p     = XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE;
++        p      = sc<uint32_t*>(wl_array_add(&arr, sizeof(uint32_t)));
++        *p     = XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE;
+         m_resource->sendWmCapabilities(&arr);
+         wl_array_release(&arr);
+     }

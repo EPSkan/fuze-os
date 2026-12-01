@@ -1,0 +1,387 @@
+diff --git a/src/config/lua/objects/LuaWindow.cpp b/src/config/lua/objects/LuaWindow.cpp
+index 992b0c0..931479f 100644
+--- a/src/config/lua/objects/LuaWindow.cpp
++++ b/src/config/lua/objects/LuaWindow.cpp
+@@ -1,4 +1,5 @@
+ #include "LuaWindow.hpp"
++#include "../../../render/Renderer.hpp"
+ #include "LuaWorkspace.hpp"
+ #include "LuaMonitor.hpp"
+ #include "LuaGroup.hpp"
+@@ -56,6 +57,17 @@ static int windowToString(lua_State* L) {
+     return 1;
+ }
+ 
++static int animateToDock(lua_State* L) {
++    const auto window = sc<PHLWINDOWREF*>(luaL_checkudata(L, 1, MT))->lock();
++    const double x = luaL_checknumber(L, 2), y = luaL_checknumber(L, 3), width = luaL_checknumber(L, 4), height = luaL_checknumber(L, 5);
++    const double duration = luaL_checknumber(L, 7);
++    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) || !std::isfinite(height) || !std::isfinite(duration))
++        return luaL_error(L, "Dock animation geometry must be finite");
++    lua_pushboolean(L, window && g_pHyprRenderer->animateToDock(window, CBox{x, y, width, height}, luaL_checkinteger(L, 6), duration,
++                                                             lua_toboolean(L, 8), lua_toboolean(L, 9)));
++    return 1;
++}
++
+ static int windowIndex(lua_State* L) {
+     auto*      ref = sc<PHLWINDOWREF*>(luaL_checkudata(L, 1, MT));
+     const auto w   = ref->lock();
+@@ -67,7 +79,9 @@ static int windowIndex(lua_State* L) {
+ 
+     const std::string_view key = luaL_checkstring(L, 2);
+ 
+-    if (key == "address")
++    if (key == "animate_to_dock")
++        lua_pushcfunction(L, animateToDock);
++    else if (key == "address")
+         lua_pushstring(L, std::format("0x{:x}", reinterpret_cast<uintptr_t>(w.get())).c_str());
+     else if (key == "mapped")
+         lua_pushboolean(L, w->m_isMapped);
+diff --git a/src/output/Monitor.cpp b/src/output/Monitor.cpp
+index e69d8dd..dd94494 100644
+--- a/src/output/Monitor.cpp
++++ b/src/output/Monitor.cpp
+@@ -1800,6 +1800,11 @@ void CMonitor::setCTM(const Mat3x3& ctm_) {
+ uint32_t CMonitor::isSolitaryBlocked(bool full) {
+     uint32_t   reasons = 0;
+ 
++    if (std::ranges::any_of(g_pHyprRenderer->m_dockAnimations, [this](const auto& animation) { return animation.monitor.lock() == m_self.lock(); })) {
++        reasons |= SC_FADEOUT;
++        if (!full)
++            return reasons;
++    }
+     const auto PWORKSPACE = m_activeWorkspace;
+     if (!PWORKSPACE) {
+         reasons |= SC_WORKSPACE;
+diff --git a/src/render/DockMesh.hpp b/src/render/DockMesh.hpp
+new file mode 100644
+index 0000000..6d5c378
+--- /dev/null
++++ b/src/render/DockMesh.hpp
+@@ -0,0 +1,66 @@
++#pragma once
++#include "OpenGL.hpp"
++#include <algorithm>
++#include <cmath>
++
++namespace Render::GL {
++    inline std::vector<SVertex> dockVertices(const SDockAnimationData& data, const Vector2D& size) {
++        constexpr int ROWS = 128, COLUMNS = 16;
++        constexpr double GATHER_END = 0.4, LEAD_END = 0.55, TRAIL_START = 0.38;
++        const auto ease = [](double t) { t = std::clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); };
++        const auto axis = [&](Vector2D p) {
++            if (data.edge == 1) return Vector2D{p.y, -p.x};
++            if (data.edge == 2) return Vector2D{p.y, p.x};
++            return p;
++        };
++        const auto unaxis = [&](Vector2D p) {
++            if (data.edge == 1) return Vector2D{-p.y, p.x};
++            if (data.edge == 2) return Vector2D{p.y, p.x};
++            return p;
++        };
++        const auto rect = [&](CBox box) {
++            const auto a = axis(box.pos()), b = axis(box.pos() + box.size());
++            return CBox{std::min(a.x, b.x), std::min(a.y, b.y), std::abs(b.x - a.x), std::abs(b.y - a.y)};
++        };
++        const auto source = rect(data.source), target = rect(data.target);
++        const double p = data.progress;
++        std::vector<SVertex> vertices;
++        vertices.reserve(ROWS * COLUMNS * 6);
++        const auto vertex = [&](double column, double row) {
++            const auto original = unaxis(source.pos() + Vector2D{source.w * column, source.h * row});
++            Vector2D point;
++            if (!data.genie) {
++                // Scale uses original texture coordinates too, including for side Docks.
++                const auto uv = unaxis(source.pos() + Vector2D{source.w * column, source.h * row});
++                const auto relative = (uv - data.source.pos()) / data.source.size();
++                point = data.source.pos() * (1 - p) + data.target.pos() * p +
++                        Vector2D{relative.x * (data.source.w * (1 - p) + data.target.w * p),
++                                 relative.y * (data.source.h * (1 - p) + data.target.h * p)};
++            } else {
++                const double mouth = target.y + target.h / 2;
++                const double trailing = source.y + (mouth - source.y) * ease((p - TRAIL_START) / (1 - TRAIL_START));
++                const double leading = source.y + source.h + (mouth - source.y - source.h) * ease(p / LEAD_END) +
++                                       source.h * ease((p - LEAD_END) / (1 - LEAD_END));
++                const double y = trailing + (leading - trailing) * row;
++                const double distance = (y - source.y) / std::max(mouth - source.y, 1.0);
++                const double gather = ease(distance) * ease(p / GATHER_END);
++                const double width = source.w + (target.w - source.w) * gather;
++                const double center = source.x + source.w / 2 + (target.x + target.w / 2 - source.x - source.w / 2) * gather;
++                const double outside = std::max(mouth, source.y + source.h);
++                const double intake = outside + (mouth - outside) * ease(p / LEAD_END);
++                point = unaxis({center + (column - 0.5) * width, std::min(y, intake)});
++            }
++            return SVertex{sc<float>(point.x / size.x), sc<float>(point.y / size.y),
++                           sc<float>(original.x / size.x), sc<float>(original.y / size.y)};
++        };
++        for (int i = 0; i < ROWS; ++i) {
++            const double a = sc<double>(i) / ROWS, b = sc<double>(i + 1) / ROWS;
++            for (int j = 0; j < COLUMNS; ++j) {
++                const double left = sc<double>(j) / COLUMNS, right = sc<double>(j + 1) / COLUMNS;
++                const auto tl = vertex(left, a), tr = vertex(right, a), bl = vertex(left, b), br = vertex(right, b);
++                vertices.insert(vertices.end(), {tl, bl, tr, tr, bl, br});
++            }
++        }
++        return vertices;
++    }
++}
+diff --git a/src/render/OpenGL.cpp b/src/render/OpenGL.cpp
+index baee1ad..198bf55 100644
+--- a/src/render/OpenGL.cpp
++++ b/src/render/OpenGL.cpp
+@@ -9,6 +9,7 @@
+ #include <random>
+ #include <pango/pangocairo.h>
+ #include "OpenGL.hpp"
++#include "DockMesh.hpp"
+ #include "Renderer.hpp"
+ #include "../Compositor.hpp"
+ #include "../helpers/MiscFunctions.hpp"
+@@ -1542,8 +1543,15 @@ void CHyprOpenGLImpl::renderTextureInternal(SP<ITexture> tex, const CBox& box, c
+     shader->setUniformInt(SHADER_TEX, 0);
+     GLCALL(glBindVertexArray(shader->getUniformLocation(SHADER_SHADER_VAO)));
+ 
++    const auto dockMesh = data.dockAnimation ? dockVertices(*data.dockAnimation, box.size()) : std::vector<SVertex>{};
++    const int vertexCount = dockMesh.empty() ? 4 : dockMesh.size();
++    const auto primitive = dockMesh.empty() ? GL_TRIANGLE_STRIP : GL_TRIANGLES;
+     const bool CUSTOMUV = data.allowCustomUV && data.primarySurfaceUVTopLeft != Vector2D(-1, -1);
+-    if (CUSTOMUV || shader->usesCustomUV()) {
++    if (!dockMesh.empty()) {
++        glBindBuffer(GL_ARRAY_BUFFER, shader->getUniformLocation(SHADER_SHADER_VBO));
++        glBufferData(GL_ARRAY_BUFFER, dockMesh.size() * sizeof(SVertex), dockMesh.data(), GL_DYNAMIC_DRAW);
++        shader->setUsesCustomUV(true);
++    } else if (CUSTOMUV || shader->usesCustomUV()) {
+         GLCALL(glBindBuffer(GL_ARRAY_BUFFER, shader->getUniformLocation(SHADER_SHADER_VBO)));
+ 
+         // Keep the old block available to previous draws while custom UVs update, or while restoring the defaults.
+@@ -1582,15 +1590,15 @@ void CHyprOpenGLImpl::renderTextureInternal(SP<ITexture> tex, const CBox& box, c
+         }
+ 
+         if (!damageClip.empty()) {
+-            damageClip.forEachRect([this](const auto& RECT) {
++            damageClip.forEachRect([this, primitive, vertexCount](const auto& RECT) {
+                 scissor(&RECT, g_pHyprRenderer->m_renderData.transformDamage);
+-                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++                glDrawArrays(primitive, 0, vertexCount);
+             });
+         }
+     } else {
+-        data.damage->forEachRect([this](const auto& RECT) {
++        data.damage->forEachRect([this, primitive, vertexCount](const auto& RECT) {
+             scissor(&RECT, g_pHyprRenderer->m_renderData.transformDamage);
+-            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++            glDrawArrays(primitive, 0, vertexCount);
+         });
+     }
+ 
+diff --git a/src/render/OpenGL.hpp b/src/render/OpenGL.hpp
+index fc0e345..e6b96cb 100644
+--- a/src/render/OpenGL.hpp
++++ b/src/render/OpenGL.hpp
+@@ -187,6 +187,7 @@ namespace Render::GL {
+             Vector2D               primarySurfaceUVBottomRight = Vector2D(-1, -1);
+ 
+             SMotionBlurData        motionBlur;
++            std::optional<SDockAnimationData> dockAnimation;
+         };
+ 
+         struct SBorderRenderData {
+diff --git a/src/render/Renderer.cpp b/src/render/Renderer.cpp
+index 249f084..04543da 100644
+--- a/src/render/Renderer.cpp
++++ b/src/render/Renderer.cpp
+@@ -88,6 +88,18 @@ static int cursorTicker(void* data) {
+ 
+ IHyprRenderer::IHyprRenderer() {
+     m_globalTimer.reset();
++    static auto dockRemoved = Event::bus()->m_events.monitor.preRemoved.listen([this](PHLMONITOR monitor) {
++        std::erase_if(m_dockAnimations, [&](const auto& animation) { return animation.monitor.lock() == monitor; });
++    });
++    static auto dockClosed = Event::bus()->m_events.window.close.listen([this](PHLWINDOW window) {
++        std::erase_if(m_dockAnimations, [&](const auto& animation) {
++            if (animation.window.lock() != window)
++                return false;
++            if (const auto monitor = animation.monitor.lock())
++                damageMonitor(monitor);
++            return true;
++        });
++    });
+     pushMonitorTransformEnabled(false);
+ 
+     if (g_pCompositor->m_aqBackend->hasSession()) {
+@@ -547,6 +559,9 @@ UP<CScopeGuard> IHyprRenderer::redirectPass(CRenderPass* pass) {
+ }
+ 
+ void IHyprRenderer::renderWindow(PHLWINDOW pWindow, PHLMONITOR pMonitor, const Time::steady_tp& time, bool decorate, eRenderPassMode mode, bool ignorePosition, bool standalone) {
++    if (!standalone && !m_bRenderingSnapshot && std::ranges::any_of(m_dockAnimations, [&](const auto& animation) { return animation.window.lock() == pWindow; }))
++        return;
++
+     if (pWindow->isHidden() && !standalone)
+         return;
+ 
+@@ -1100,12 +1115,15 @@ void IHyprRenderer::renderSessionLockSurface(WP<SSessionLockSurface> pSurface, P
+ }
+ 
+ void IHyprRenderer::renderAllClientsForWorkspace(PHLMONITOR pMonitor, PHLWORKSPACE pWorkspace, const Time::steady_tp& time, const Vector2D& translate, const float& scale) {
++    pruneDockAnimations(time);
+     static auto PXPMODE          = CConfigValue<Config::INTEGER>("render:xp_mode");
+     static auto PSESSIONLOCKXRAY = CConfigValue<Config::INTEGER>("misc:session_lock_xray");
+ 
+     if UNLIKELY (!pMonitor)
+         return;
+ 
++    if (g_pSessionLockManager->isSessionLocked())
++        m_dockAnimations.clear();
+     if UNLIKELY (g_pSessionLockManager->isSessionLocked() && !*PSESSIONLOCKXRAY) {
+         // We stop to render workspaces as soon as the lockscreen was sent the "locked" or "finished" (aka denied) event.
+         // In addition we make sure to stop rendering workspaces after misc:lockdead_screen_delay has passed.
+@@ -1228,6 +1246,7 @@ void IHyprRenderer::renderAllClientsForWorkspace(PHLMONITOR pMonitor, PHLWORKSPA
+         renderWindow(w, pMonitor, time, true, RENDER_PASS_ALL);
+     }
+ 
++    renderDockAnimations(pMonitor, time);
+     Event::bus()->m_events.render.stage.emit(RENDER_POST_WINDOWS);
+ 
+     // Render surfaces above windows for monitor
+@@ -2017,6 +2036,9 @@ void IHyprRenderer::renderMirrored() {
+ }
+ 
+ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
++    if (g_pSessionLockManager->isSessionLocked())
++        m_dockAnimations.clear();
++    pruneDockAnimations(Time::steadyNow());
+     if (!pMonitor)
+         return;
+     static std::chrono::high_resolution_clock::time_point renderStart        = std::chrono::high_resolution_clock::now();
+@@ -3084,6 +3106,60 @@ void IHyprRenderer::addWindowToRenderUnfocused(PHLWINDOW window) {
+         m_renderUnfocusedTimer->updateTimeout(std::chrono::milliseconds(1000 / *PFPS));
+ }
+ 
++bool IHyprRenderer::animateToDock(PHLWINDOW window, const CBox& target, int edge, double duration, bool restoring, bool genie) {
++    std::erase_if(m_dockAnimations, [&](const auto& animation) { return animation.window.lock() == window; });
++    const auto monitor = window->m_monitor.lock();
++    if (!monitor || !window->m_isMapped || type() != RT_GL || monitor->m_transform != WL_OUTPUT_TRANSFORM_NORMAL ||
++        g_pSessionLockManager->isSessionLocked() || duration <= 0 || edge < 0 || edge > 2 || target.w <= 0 || target.h <= 0)
++        return false;
++    if (restoring)
++        window->finishAnimation();
++    const auto source = window->getFullWindowBoundingBox().copy().translate(-monitor->m_position).scale(monitor->m_scale)
++                            .intersection(CBox{0, 0, monitor->m_transformedSize.x, monitor->m_transformedSize.y});
++    if (source.empty())
++        return false;
++    const auto dock = target.copy().scale(monitor->m_scale);
++    if (genie && ((edge == 0 && dock.y + dock.h / 2 < source.y) ||
++                  (edge == 1 && dock.x + dock.w / 2 > source.x + source.w) ||
++                  (edge == 2 && dock.x + dock.w / 2 < source.x)))
++        return false;
++    const auto snapshot = makeSnapshotFB(window);
++    if (!snapshot)
++        return false;
++    m_dockAnimations.push_back({window, monitor, snapshot, source, dock, monitor->m_size, monitor->m_position,
++                               monitor->m_scale, duration, edge, restoring, genie, Time::steadyNow()});
++    damageMonitor(monitor);
++    return true;
++}
++
++void IHyprRenderer::pruneDockAnimations(const Time::steady_tp& now) {
++    std::erase_if(m_dockAnimations, [&](const auto& animation) {
++        const auto output = animation.monitor.lock();
++        const auto window = animation.window.lock();
++        const bool expired = !output || !window || !window->m_isMapped || output->m_size != animation.monitorSize ||
++                             output->m_position != animation.monitorPosition || output->m_scale != animation.scale ||
++                             output->m_transform != WL_OUTPUT_TRANSFORM_NORMAL ||
++                             std::chrono::duration<double, std::milli>(now - animation.start).count() >= animation.duration;
++        if (expired && output)
++            damageMonitor(output);
++        return expired;
++    });
++}
++
++void IHyprRenderer::renderDockAnimations(PHLMONITOR monitor, const Time::steady_tp& now) {
++    for (const auto& animation : m_dockAnimations) {
++        if (animation.monitor.lock() != monitor)
++            continue;
++        const double elapsed = std::chrono::duration<double, std::milli>(now - animation.start).count() / animation.duration;
++        CTexPassElement::SRenderData data;
++        data.tex = animation.snapshot->getTexture();
++        data.box = {0, 0, monitor->m_transformedSize.x, monitor->m_transformedSize.y};
++        data.dockAnimation = SDockAnimationData{animation.source, animation.target, sc<float>(animation.restoring ? 1 - elapsed : elapsed), animation.edge, animation.genie};
++        m_renderPass.add(makeUnique<CTexPassElement>(std::move(data)));
++        damageMonitor(monitor);
++    }
++}
++
+ SP<IFramebuffer> IHyprRenderer::makeSnapshotFB(PHLWINDOW pWindow) {
+     // we trust the window is valid.
+     const auto PMONITOR = pWindow->m_monitor.lock();
+diff --git a/src/render/Renderer.hpp b/src/render/Renderer.hpp
+index b4f5ab8..27a9c67 100644
+--- a/src/render/Renderer.hpp
++++ b/src/render/Renderer.hpp
+@@ -96,6 +96,7 @@ namespace Render {
+         bool                                isSoftware();
+         bool                                isMgpu();
+         void                                addWindowToRenderUnfocused(PHLWINDOW window);
++        bool                                animateToDock(PHLWINDOW, const CBox&, int edge, double duration, bool restoring, bool genie);
+         SP<IFramebuffer>                    makeSnapshotFB(PHLWINDOW);
+         SP<IFramebuffer>                    makeSnapshotFB(PHLLS);
+         SP<IFramebuffer>                    makeSnapshotFB(WP<Desktop::View::CPopup>);
+@@ -215,6 +216,20 @@ namespace Render {
+         virtual bool         reloadShaders(const std::string& path = "") = 0;
+ 
+       protected:
++        struct SDockAnimation {
++            PHLWINDOWREF window;
++            PHLMONITORREF monitor;
++            SP<IFramebuffer> snapshot;
++            CBox source, target;
++            Vector2D monitorSize, monitorPosition;
++            double scale, duration;
++            int edge;
++            bool restoring, genie;
++            Time::steady_tp start;
++        };
++        std::vector<SDockAnimation> m_dockAnimations;
++        void pruneDockAnimations(const Time::steady_tp&);
++        void renderDockAnimations(PHLMONITOR, const Time::steady_tp&);
+         virtual void              renderOffToMain(SP<IFramebuffer> off)                                         = 0;
+         virtual SP<IRenderbuffer> getOrCreateRenderbufferInternal(SP<Aquamarine::IBuffer> buffer, uint32_t fmt) = 0;
+         void                      renderMirrored();
+diff --git a/src/render/gl/GLElementRenderer.cpp b/src/render/gl/GLElementRenderer.cpp
+index a92391d..1b6774f 100644
+--- a/src/render/gl/GLElementRenderer.cpp
++++ b/src/render/gl/GLElementRenderer.cpp
+@@ -134,6 +134,7 @@ void CGLElementRenderer::draw(WP<CTexPassElement> element, const CRegion& damage
+             .primarySurfaceUVTopLeft     = g_pHyprRenderer->m_renderData.primarySurfaceUVTopLeft,
+             .primarySurfaceUVBottomRight = g_pHyprRenderer->m_renderData.primarySurfaceUVBottomRight,
+             .motionBlur                  = m_data.motionBlur,
++            .dockAnimation               = m_data.dockAnimation,
+         });
+ };
+ 
+diff --git a/src/render/pass/TexPassElement.hpp b/src/render/pass/TexPassElement.hpp
+index 30a264c..b2894dd 100644
+--- a/src/render/pass/TexPassElement.hpp
++++ b/src/render/pass/TexPassElement.hpp
+@@ -18,6 +18,13 @@ enum eWrapMode : uint8_t {
+     WRAP_REPEAT,
+ };
+ 
++struct SDockAnimationData {
++    CBox source, target;
++    float progress = 0;
++    int edge = 0;
++    bool genie = true;
++};
++
+ struct SMotionBlurData {
+     bool     enabled  = false;
+     CBox     previous = {};
+@@ -66,6 +73,7 @@ class CTexPassElement : public IPassElement {
+         SP<Render::ITexture>   blurAlphaMatte;
+ 
+         SMotionBlurData        motionBlur;
++        std::optional<SDockAnimationData> dockAnimation;
+     };
+ 
+     CTexPassElement(const SRenderData& data);

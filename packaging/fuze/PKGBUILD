@@ -1,0 +1,36 @@
+# Built from the working tree, not from a tarball: FUZE_SRC points at the repo root.
+pkgname=fuze
+_src=${FUZE_SRC:-$startdir/../..}
+# A new version at each build, or an update would keep the package it has: FUZE_BUILD is the
+# build's time, set once, so every pass makepkg makes over this file reads the same version.
+pkgver=$(sed -n 's/^version = "\(.*\)"/\1/p' "$_src/cli/Cargo.toml" | head -n1).${FUZE_BUILD:?set by tools/package}
+pkgrel=1
+pkgdesc="Fuze OS: the fuze command, shipped defaults and system files"
+arch=(aarch64 x86_64)
+license=(PolyForm-Noncommercial-1.0.0)
+# iso-codes: the names of languages and countries (regional formats, the installer). fuse2: the
+# AppImages of the apps that update themselves (ADR 0051). Dependencies, not list entries: an update
+# brings them to the machines already installed.
+depends=(adwaita-icon-theme fuse2 gcc-libs glibc greetd gtk4 iso-codes fuze-hyprland fuze-hyprbars libadwaita fuze-wireplumber noto-fonts noto-fonts-emoji plymouth ttf-montserrat uwsm)
+makedepends=(adwaita-icon-theme cargo jq librsvg perl)
+# Cargo's LLVM linker cannot consume makepkg's GCC LTO objects from native dependencies.
+options=(!debug !lto)
+
+build() {
+  if [[ -n ${FUZE_GOOGLE_OAUTH_CREDENTIALS:-} ]]; then
+    export FUZE_GOOGLE_CLIENT_SECRET
+    FUZE_GOOGLE_CLIENT_SECRET=$(jq -er '.installed.client_secret' "$FUZE_GOOGLE_OAUTH_CREDENTIALS")
+  fi
+  # package() lists the crate notices offline, dev-dependencies included: a release build alone
+  # does not download those, and a fresh machine has none in its cache.
+  cargo fetch --locked --manifest-path "$_src/cli/Cargo.toml"
+  local crate
+  for crate in cli settings; do
+    (cd "$_src/$crate" && CARGO_TARGET_DIR="$_src/target/cargo-release" cargo build --release --locked)
+  done
+}
+
+package() {
+  "$_src/packaging/stage" "$pkgdir" "$_src/target/cargo-release/release/fuze" "$_src/target/cargo-release/release/fuze-settings"
+  "$_src/tools/crate-licenses" "$pkgdir/usr/share/licenses/fuze/crates"
+}

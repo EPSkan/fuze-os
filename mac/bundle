@@ -1,0 +1,151 @@
+#!/bin/bash
+# summary: Bundle the Mac app with its runtime and base image (--dev: attach-only launcher).
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+app=$repo/build/Fuze.app
+runtime=$repo/build/runtime/prefix
+standalone=1
+case ${1:-} in
+  --dev) standalone=0 app=$repo/build/Fuze-dev.app ;;
+  "") ;;
+  *) echo "Usage: mac/bundle [--dev]" >&2; exit 1 ;;
+esac
+if (( standalone )); then
+  image=$repo/build/app-image
+  if [[ ! -f $image/base.qcow2 ]]; then
+    "$repo/tools/package"
+    "$repo/tools/machine" --root "$repo/tools/image/build" --app
+  fi
+  for file in Image initramfs-linux.img base.qcow2; do
+    [[ -f $image/$file ]] || { echo "Missing $image/$file: rebuild tools/image/build --app" >&2; exit 1; }
+  done
+  [[ -x $runtime/bin/qemu-system-aarch64 && -f $runtime/.runtime-macos26 ]] || "$repo/mac/runtime"
+fi
+(cd "$repo/mac" && PKG_CONFIG_PATH="$runtime/lib/pkgconfig:${PKG_CONFIG_PATH:-}" swift build -c release -q)
+staging=$(mktemp -d "$repo/build/fuze-app.XXXXXX")
+trap 'rm -rf "$staging"' EXIT
+install -d "$staging/Contents/MacOS" "$staging/Contents/Frameworks"
+install -d "$staging/Contents/Resources"
+"$repo/mac/icon" "$staging/Contents/Resources/Fuze.icns"
+install -m 755 "$repo/mac/.build/release/fuze-launcher" "$staging/Contents/MacOS/Fuze"
+if (( standalone )); then
+  cp -R "$runtime/share/licenses" "$staging/Contents/Resources/"
+  install -m 755 "$runtime/bin/qemu-system-aarch64" "$runtime/bin/qemu-img" "$staging/Contents/MacOS/"
+  install -d "$staging/Contents/Resources/vm"
+  for file in Image initramfs-linux.img base.qcow2; do
+    # APFS copies share blocks, including when the app is moved out of this checkout.
+    cp -c "$image/$file" "$staging/Contents/Resources/vm/$file"
+  done
+  install -m 644 "$repo/packaging/kernel-cmdline" "$staging/Contents/Resources/vm/kernel-cmdline"
+fi
+
+# Follow the Mach-O dependency closure, including GLib's own dependencies. Every non-system
+# library lives beside the app, with no Homebrew or checkout path needed at launch.
+sources=("$repo/mac/.build/release/fuze-launcher")
+targets=("$staging/Contents/MacOS/Fuze")
+if (( standalone )); then
+  sources+=("$runtime/bin/qemu-system-aarch64" "$runtime/bin/qemu-img")
+  targets+=("$staging/Contents/MacOS/qemu-system-aarch64" "$staging/Contents/MacOS/qemu-img")
+fi
+resolve() {
+  local dependency=$1 source=$2 candidate rpath
+  case $dependency in
+    /*) printf '%s\n' "$dependency"; return ;;
+    @loader_path/*) printf '%s/%s\n' "$(dirname -- "$source")" "${dependency#@loader_path/}"; return ;;
+    @executable_path/*) printf '%s/%s\n' "$(dirname -- "$source")" "${dependency#@executable_path/}"; return ;;
+    @rpath/*)
+      while IFS= read -r rpath; do
+        rpath=${rpath/@loader_path/$(dirname -- "$source")}
+        rpath=${rpath/@executable_path/$(dirname -- "$source")}
+        candidate=$rpath/${dependency#@rpath/}
+        [[ -f $candidate || $rpath == /usr/lib/* ]] && { printf '%s\n' "$candidate"; return; }
+      done < <(otool -l "$source" | awk '/cmd LC_RPATH/{r=1} r && /path /{sub(/^[[:space:]]*path /, ""); sub(/ \(offset.*$/, ""); print; r=0}')
+      ;;
+  esac
+  echo "Cannot resolve $dependency from $source" >&2
+  exit 1
+}
+index=0
+while (( index < ${#sources[@]} )); do
+  source=${sources[$index]} target=${targets[$index]}
+  id=$(otool -D "$source" | sed -n '2p')
+  while IFS= read -r dependency; do
+    [[ $dependency == "$id" ]] && continue
+    library=$(resolve "$dependency" "$source")
+    case $library in /usr/lib/* | /System/Library/*) continue ;; esac
+    name=$(basename -- "$library")
+    destination=$staging/Contents/Frameworks/$name
+    found=0
+    for (( other=0; other<${#targets[@]}; other++ )); do
+      if [[ ${targets[$other]} == "$destination" ]]; then
+        [[ ${sources[$other]} -ef $library ]] || { echo "Conflicting library: $name" >&2; exit 1; }
+        found=1
+        break
+      fi
+    done
+    if (( !found )); then
+      cp -L "$library" "$destination"
+      chmod u+w "$destination"
+      sources+=("$library") targets+=("$destination")
+      install_name_tool -id "@rpath/$name" "$destination"
+    fi
+    if [[ $target == "$staging/Contents/Frameworks/"* ]]; then
+      replacement=@loader_path/$name
+    else
+      replacement=@executable_path/../Frameworks/$name
+    fi
+    install_name_tool -change "$dependency" "$replacement" "$target"
+  done < <(otool -L "$source" | sed '1d; s/^[[:space:]]*//; s/ (compatibility version.*//')
+  while IFS= read -r rpath; do
+    case $rpath in /usr/lib/* | /System/Library/* | @*) continue ;; esac
+    install_name_tool -delete_rpath "$rpath" "$target"
+  done < <(otool -l "$source" | awk '/cmd LC_RPATH/{r=1} r && /path /{sub(/^[[:space:]]*path /, ""); sub(/ \(offset.*$/, ""); print; r=0}')
+  index=$(( index + 1 ))
+done
+minimum=26.0
+for binary in "${targets[@]}"; do
+  version=$(otool -l "$binary" | awk '
+    /cmd LC_BUILD_VERSION/{build=1}
+    build && /minos /{print $2; exit}
+    /cmd LC_VERSION_MIN_MACOSX/{legacy=1}
+    legacy && /version /{print $2; exit}')
+  minimum=$(printf '%s\n%s\n' "$minimum" "$version" | sort -V | tail -n1)
+done
+cat >"$staging/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>be.fuze.Launcher</string>
+  <key>CFBundleName</key><string>Fuze</string>
+  <key>CFBundleExecutable</key><string>Fuze</string>
+  <key>CFBundleIconFile</key><string>Fuze.icns</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>LSMinimumSystemVersion</key><string>$minimum</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+# The Accessibility permission follows the signature: with the developer's own Apple identity it
+# survives rebuilds, an ad hoc signature (no identity on this Mac) loses it at each one.
+identity=${FUZE_SIGN:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -n1)}
+for library in "$staging"/Contents/Frameworks/*; do
+  codesign --force --sign "${identity:--}" "$library"
+done
+if (( standalone )); then
+  cat >"$staging/entitlements.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.security.hypervisor</key><true/></dict></plist>
+PLIST
+  codesign --force --sign "${identity:--}" --entitlements "$staging/entitlements.plist" "$staging/Contents/MacOS/qemu-system-aarch64"
+  codesign --force --sign "${identity:--}" "$staging/Contents/MacOS/qemu-img"
+  rm "$staging/entitlements.plist"
+fi
+codesign --force --sign "${identity:--}" "$staging"
+codesign --verify --deep --strict "$staging"
+rm -rf "$app"
+mv "$staging" "$app"
+echo "$app"

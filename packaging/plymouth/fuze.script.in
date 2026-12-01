@@ -1,0 +1,104 @@
+# Separate virtual rectangles keep each screen centered, including screens of different sizes.
+# Plymouth draws in the screen's own pixels, whatever its density: every size is a share of the
+# screen's height (theme boot.*_share), so the logo reads the same on a laptop and on a 4K screen,
+# laid out as Windows lays out its boot screen, the logo above the middle, the spinner low.
+Window.SetBackgroundTopColor(@BACKGROUND@);
+Window.SetBackgroundBottomColor(@BACKGROUND@);
+Plymouth.SetRefreshRate(@FPS@);
+head.image = Image("head.png");
+still.image = Image("spinner-static.png");
+bullet.image = Image("bullet.png");
+field.image = Image("password.png");
+global.frame = 0;
+global.password = 0;
+for (i = 0; i < @FRAMES@; i++) {
+  number = "" + i;
+  if (i < 10) number = "00" + i;
+  else if (i < 100) number = "0" + i;
+  global.frames[i] = Image("spinner-" + number + ".png");
+}
+
+fun layout() {
+  left = 0;
+  for (i = 0; Window.GetWidth(i); i++) {
+    Window.SetX(i, left);
+    Window.SetY(i, 0);
+    if (!global.screens[i]) {
+      global.screens[i].head = Sprite();
+      global.screens[i].spinner = Sprite();
+      global.screens[i].field = Sprite();
+    }
+    height = Window.GetHeight(i);
+    head_height = Math.Int(height * @HEAD_SHARE@);
+    width = Math.Int(head_height * head.image.GetWidth() / head.image.GetHeight());
+    size = Math.Int(height * @SPINNER_SHARE@);
+    # The password field and its dots keep their designed proportions to the spinner.
+    ratio = size / @SPINNER_SIZE@ / @ART_ZOOM@;
+    if (global.screens[i].size != size) {
+      for (f = 0; f < @FRAMES@; f++) global.screens[i].frames[f] = global.frames[f].Scale(size, size);
+      global.screens[i].still = still.image.Scale(size, size);
+      global.screens[i].bullet = bullet.image.Scale(Math.Int(bullet.image.GetWidth() * ratio), Math.Int(bullet.image.GetHeight() * ratio));
+      global.screens[i].field_image = field.image.Scale(Math.Int(field.image.GetWidth() * ratio), Math.Int(field.image.GetHeight() * ratio));
+      global.screens[i].size = size;
+    }
+    global.screens[i].head.SetImage(head.image.Scale(width, head_height));
+    global.screens[i].head.SetOpacity(1);
+    global.screens[i].head.SetPosition(left + (Window.GetWidth(i) - width) / 2, height * @HEAD_AT@ - head_height / 2, 1);
+    global.screens[i].spinner.SetPosition(left + (Window.GetWidth(i) - size) / 2, height * @SPINNER_AT@ - size / 2, 2);
+    global.screens[i].field.SetImage(global.screens[i].field_image);
+    global.screens[i].left = left;
+    global.screens[i].top = height * @SPINNER_AT@ - global.screens[i].field_image.GetHeight() / 2;
+    global.screens[i].width = Window.GetWidth(i);
+    global.screens[i].field.SetPosition(left + (Window.GetWidth(i) - global.screens[i].field_image.GetWidth()) / 2, global.screens[i].top, 2);
+    global.screens[i].field.SetOpacity(global.password);
+    left += Window.GetWidth(i);
+  }
+  for (extra = i; global.screens[extra]; extra++) {
+    global.screens[extra].head.SetOpacity(0);
+    global.screens[extra].spinner.SetOpacity(0);
+    global.screens[extra].field.SetOpacity(0);
+  }
+}
+
+fun refresh() {
+  for (i = 0; Window.GetWidth(i); i++) {
+    image = global.screens[i].still;
+    if (@ANIMATED@) image = global.screens[i].frames[global.frame];
+    global.screens[i].spinner.SetImage(image);
+    global.screens[i].spinner.SetOpacity(!global.password);
+  }
+  if (@ANIMATED@) global.frame = (global.frame + 1) % @FRAMES@;
+}
+
+fun on_password(prompt, count) {
+  global.password = 1;
+  for (s = 0; Window.GetWidth(s); s++) {
+    dot = global.screens[s].bullet.GetWidth();
+    visible = count;
+    limit = global.screens[s].field_image.GetWidth() / (dot * 2) - 1;
+    if (visible > limit) visible = limit;
+    global.screens[s].field.SetOpacity(1);
+    for (i = 0; global.screens[s].bullets[i] || i < visible; i++) {
+      if (!global.screens[s].bullets[i]) global.screens[s].bullets[i] = Sprite();
+      global.screens[s].bullets[i].SetImage(global.screens[s].bullet);
+      global.screens[s].bullets[i].SetPosition(global.screens[s].left + global.screens[s].width / 2 + (i - (visible - 1) / 2) * dot * 2 - dot / 2,
+                                    global.screens[s].top + (global.screens[s].field_image.GetHeight() - global.screens[s].bullet.GetHeight()) / 2, 3);
+      global.screens[s].bullets[i].SetOpacity(i < visible);
+    }
+  }
+}
+
+fun on_normal() {
+  global.password = 0;
+  for (s = 0; global.screens[s]; s++) {
+    global.screens[s].field.SetOpacity(0);
+    for (i = 0; global.screens[s].bullets[i]; i++) global.screens[s].bullets[i].SetOpacity(0);
+  }
+}
+
+layout();
+refresh();
+Plymouth.SetRefreshFunction(refresh);
+Plymouth.SetDisplayHotplugFunction(layout);
+Plymouth.SetDisplayPasswordFunction(on_password);
+Plymouth.SetDisplayNormalFunction(on_normal);

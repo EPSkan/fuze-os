@@ -1,0 +1,53 @@
+[
+  {
+    "language": "en",
+    "rules": {
+      "one": ["eq","n",1]
+    },
+    "cases": [[0,"other"],[1,"one"],[2,"other"]]
+  },
+  {
+    "language": "fr",
+    "rules": {
+      "one": ["le","n",1],
+      "many": ["and",["ne","n",0],["eq",["mod","n",1000000],0]]
+    },
+    "cases": [[0,"one"],[1,"one"],[2,"other"],[1000000,"many"]]
+  },
+  {
+    "language": "ar",
+    "rules": {
+      "zero": ["eq","n",0],
+      "one": ["eq","n",1],
+      "two": ["eq","n",2],
+      "few": ["and",["le",3,["mod","n",100]],["le",["mod","n",100],10]],
+      "many": ["and",["le",11,["mod","n",100]],["le",["mod","n",100],99]]
+    },
+    "cases": [[0,"zero"],[1,"one"],[2,"two"],[3,"few"],[11,"many"],[100,"other"],[103,"few"]]
+  },
+  {
+    "language": "ru",
+    "rules": {
+      "one": ["and",["eq",["mod","n",10],1],["ne",["mod","n",100],11]],
+      "few": ["and",["and",["le",2,["mod","n",10]],["le",["mod","n",10],4]],["or",["lt",["mod","n",100],12],["lt",14,["mod","n",100]]]],
+      "many": ["or",["or",["eq",["mod","n",10],0],["and",["le",5,["mod","n",10]],["le",["mod","n",10],9]]],["and",["le",11,["mod","n",100]],["le",["mod","n",100],14]]]
+    },
+    "cases": [[0,"many"],[1,"one"],[2,"few"],[5,"many"],[11,"many"],[12,"many"],[21,"one"],[22,"few"]]
+  },
+  {
+    "language": "ja",
+    "rules": {
+
+    },
+    "cases": [[0,"other"],[1,"other"],[2,"other"],[1000000,"other"]]
+  },
+  {
+    "language": "sl",
+    "rules": {
+      "one": ["eq",["mod","n",100],1],
+      "two": ["eq",["mod","n",100],2],
+      "few": ["and",["le",3,["mod","n",100]],["le",["mod","n",100],4]]
+    },
+    "cases": [[0,"other"],[1,"one"],[2,"two"],[3,"few"],[101,"one"],[102,"two"],[104,"few"]]
+  }
+]

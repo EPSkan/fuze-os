@@ -1,0 +1,5 @@
+#!/bin/bash
+# summary: Exit 0 when the computer's lid is closed, 1 when it is open or there is none.
+set -euo pipefail
+
+grep -qs closed /proc/acpi/button/lid/*/state

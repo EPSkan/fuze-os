@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Contacts
+Exec=fuze-contacts
+Icon=address-book-symbolic
+Categories=Office;ContactManagement;
+StartupWMClass=be.fuze.Contacts

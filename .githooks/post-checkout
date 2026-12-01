@@ -1,0 +1,10 @@
+#!/bin/bash
+# A new worktree shares the main checkout's build/: one package repository and one VM image
+# instead of tens of gigabytes rebuilt per worktree. Rust compiles into each checkout's target/.
+set -euo pipefail
+
+top=$(git rev-parse --show-toplevel)
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+[[ $top != "$main" && ! -e $top/build ]] || exit 0
+mkdir -p "$main/build"
+ln -s "$main/build" "$top/build"

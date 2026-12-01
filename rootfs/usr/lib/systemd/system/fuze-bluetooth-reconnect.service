@@ -1,0 +1,16 @@
+[Unit]
+Description=Reconnect trusted Bluetooth devices
+BindsTo=bluetooth.service
+After=bluetooth.service systemd-logind.service
+
+[Service]
+ExecStart=/usr/bin/fuze bluetooth reconnect --watch
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=bluetooth.service

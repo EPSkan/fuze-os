@@ -1,0 +1,15 @@
+[Unit]
+Description=Update Spotify in the background, its download shown in the island
+ConditionPathExists=/usr/bin/spotify-launcher
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+# spotify-launcher shows its download through zenity: the one first on this PATH tells the island
+# instead of opening a window (ADR 0056).
+Environment=PATH=/usr/lib/fuze/island:/usr/bin
+ExecStart=/usr/bin/spotify-launcher --check-update --no-exec
+# Cancelled in the island, the island's zenity stops the launcher: the user's choice, not a failure
+# that would fail the install waiting on this service.
+SuccessExitStatus=SIGTERM
+ExecStopPost=-/usr/bin/fuze-shell ipc call activity finish

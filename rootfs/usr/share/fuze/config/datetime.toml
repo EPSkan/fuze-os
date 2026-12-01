@@ -1,0 +1,4 @@
+# Clock: "24h" (14:30) or "12h" (2:30 PM), in the bar and in every app that shows a time.
+clock = "24h"
+# Fuze's interface language, independent of regional formats. "system" follows LC_MESSAGES.
+language = "system"

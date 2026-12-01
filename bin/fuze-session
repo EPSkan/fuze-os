@@ -1,0 +1,12 @@
+#!/bin/bash
+# summary: Start the Fuze OS desktop: Hyprland under its watchdog, with the Fuze config. uwsm runs this.
+set -euo pipefail
+
+: "${FUZE_PATH:?is set by /usr/lib/environment.d/50-fuze.conf, start the session through uwsm}"
+# PAM leaves the daemon waiting for initialization; without it, the unlocked keyring dies
+# after two minutes when no app has asked for secrets yet.
+gnome-keyring-daemon --start --components=secrets
+# In a VM the kernel offers the pointer plane of a virtual GPU only to legacy (non-atomic) mode
+# setting: with it the Mac launcher draws the pointer itself, at once (session.lua).
+[[ -d /dev/virtio-ports ]] && export AQ_NO_ATOMIC=1
+exec start-hyprland -- --config "$FUZE_PATH/hypr/hyprland.lua"

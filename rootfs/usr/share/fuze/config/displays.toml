@@ -1,0 +1,9 @@
+# One rule per screen, written by the Displays page of Settings (`fuze displays set|arrange`).
+# description: the screen as `fuze displays list` names it (name: the connector, for a screen
+# without one). mode: "WIDTHxHEIGHT@HZ". scale: a whole-pixel scale for that mode.
+# position: "XxY" in logical pixels, top-left at 0x0. enabled: false turns it off.
+# rotation: 0, 90, 180 or 270 degrees, without reflection.
+# cm: what `fuze displays set --wide` or `--hdr` picks: "wide" or "edid" for wide colors, "hdr".
+# white: how bright the desktop is in HDR, in nits.
+# mirror: the screen it shows the same as, as Hyprland names it ("desc:<description>" or the name).
+monitors = []

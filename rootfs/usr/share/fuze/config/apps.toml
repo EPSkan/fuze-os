@@ -1,0 +1,6 @@
+# Default apps, by desktop entry id, launched through uwsm so each one runs in its own systemd
+# scope. Settings (Apps, `fuze default-app`) also makes them the system's defaults for
+# the files and links they open.
+terminal = "com.mitchellh.ghostty.desktop"
+files = "org.gnome.Nautilus.desktop"
+browser = "brave-browser.desktop"

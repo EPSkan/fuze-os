@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Fuze III
+Comment=YouTube
+Icon=be.fuze.Channel
+Exec=gio open https://www.youtube.com/@FuzeIII
+Categories=Network;
+Keywords=fuze;youtube;channel;

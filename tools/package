@@ -1,0 +1,56 @@
+#!/bin/bash
+# summary: Build the fuze package in the build machine (tools/machine) and index it in build/repo, a local pacman repository.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+out=$repo/build/repo
+
+mkdir -p "$out" "$repo/build/sources"
+"$repo/tools/machine" env FUZE_GOOGLE_OAUTH_CREDENTIALS="${FUZE_GOOGLE_OAUTH_CREDENTIALS:-}" bash -c "
+  set -euo pipefail
+  build_id=\$(printf '%s' '$repo' | sha256sum | cut -d ' ' -f 1)
+  build_dir=/var/tmp/fuze-makepkg-\$build_id
+  # --cleanbuild rebuilds from scratch: a build directory caches nothing. One left behind by a
+  # killed build goes once its checkout is gone, never while a live checkout may be building in it.
+  for dir in /var/tmp/fuze-makepkg-*; do
+    if [[ -f \$dir/checkout && ! -d \$(< \"\$dir/checkout\") ]]; then
+      rm -rf \"\$dir\"
+    fi
+  done
+  trap 'rm -rf \"\$build_dir\"' EXIT
+  mkdir -p \"\$build_dir\"
+  printf '%s\n' '$repo' > \"\$build_dir/checkout\"
+  cd '$repo/packaging/fuze'
+  # Each build is a new version (PKGBUILD): the ones before it are of no more use.
+  rm -f '$out'/fuze-[0-9]*.pkg.tar.*
+  # -d: runtime dependencies belong on the target, not on this build machine.
+  FUZE_BUILD=\$(date +%s) FUZE_SRC='$repo' PKGDEST='$out' BUILDDIR=\"\$build_dir/fuze\" makepkg -f -d --noconfirm --cleanbuild
+  # Every other package of ours (packaging/*): built once per version, for this architecture or
+  # for any. Ghostty compiles for long, the others repackage official binaries.
+  for dir in '$repo'/packaging/*/; do
+    name=\$(basename \"\$dir\")
+    [[ \$name == fuze ]] && continue
+    [[ -f \$dir/PKGBUILD ]] || continue
+    read -r version arches < <(cd \"\$dir\" && startdir=\"\$dir\" source ./PKGBUILD && echo \"\$pkgver-\$pkgrel \${arch[*]}\")
+    case \" \$arches \" in
+      *\" any \"*) target=any ;;
+      *\" \$(uname -m) \"*) target=\$(uname -m) ;;
+      *) continue ;;
+    esac
+    cached=1
+    while read -r archive_name; do
+      [[ \$archive_name == ghostty-nautilus ]] && continue
+      ls '$out'/\"\$archive_name\"-*\"\$version\"-\"\$target\".pkg.tar.* >/dev/null 2>&1 || cached=0
+    done < <(cd \"\$dir\" && startdir=\"\$dir\" source ./PKGBUILD && printf '%s\\n' \"\${pkgname[@]}\")
+    [[ \$name == fuze-contacts ]] && cached=0
+    (( cached )) && continue
+    [[ \$name == wireplumber ]] && sudo pacman -S --noconfirm --needed meson glib2-devel libpipewire >/dev/null
+    [[ \$name == ghostty ]] && sudo pacman -S --noconfirm --needed blueprint-compiler gtk4-layer-shell oniguruma >/dev/null
+    # Downloads land in build/, never next to the recipe in the repo.
+    (cd \"\$dir\" && SRCDEST='$repo/build/sources' PKGDEST='$out' BUILDDIR=\"\$build_dir/\$name\" makepkg -f -d --noconfirm --cleanbuild)
+  done
+  rm -f '$out'/ghostty-nautilus-*
+  cd '$out'
+  repo-add -q -p fuze.db.tar.gz *.pkg.tar.*
+"
+ls "$out"

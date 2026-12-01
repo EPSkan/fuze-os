@@ -1,0 +1,8 @@
+[Unit]
+Description=Switch Fuze OS between light and dark on schedule
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/fuze appearance schedule

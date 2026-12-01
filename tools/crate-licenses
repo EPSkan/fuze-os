@@ -1,0 +1,21 @@
+#!/bin/bash
+# summary: Install the notices of the Rust dependencies resolved for the build target.
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+destination=$1
+manifest=$(mktemp)
+trap 'rm -f "$manifest"' EXIT
+platform=$(rustc -vV | sed -n 's/^host: //p')
+cargo metadata --manifest-path "$repo/cli/Cargo.toml" --locked --offline \
+  --filter-platform "$platform" --format-version 1 > "$manifest"
+while IFS= read -r dependency; do
+  directory=${dependency%/*}
+  name=${directory##*/}
+  found=false
+  for notice in "$directory"/LICENSE* "$directory"/COPYING* "$directory"/NOTICE*; do
+    [[ -f $notice ]] || continue
+    install -Dm644 "$notice" "$destination/$name/${notice##*/}"
+    found=true
+  done
+  [[ $found == true ]] || { echo "No license notice for $name" >&2; exit 1; }
+done < <(jq -r '.packages[] | select(.source != null) | .manifest_path' "$manifest")

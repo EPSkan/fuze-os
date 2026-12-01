@@ -1,0 +1,4 @@
+#!/bin/bash
+# summary: Dev image only: Ghostty in software rendering, the Mac VM has no OpenGL 4.3 (docs/apps.md). Ahead of /usr/bin in PATH, so a plain `ghostty` gets it too.
+export LIBGL_ALWAYS_SOFTWARE=1
+exec /usr/bin/ghostty "$@"

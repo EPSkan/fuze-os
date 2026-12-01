@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fuze · animations</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; display: grid; grid-template-columns: 300px 1fr; height: 100vh; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+  nav { overflow-y: auto; border-right: 1px solid var(--line); padding: 12px 8px; }
+  nav h2 { margin: 14px 8px 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  nav button { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+  nav button:hover { background: var(--panel); }
+  nav button.on { background: var(--accent); color: var(--accent-text); }
+  nav b { display: inline-block; min-width: 28px; font-variant-numeric: tabular-nums; }
+  #name { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+  main { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; }
+  #stage { overflow: auto; display: grid; place-items: center; padding: 16px; }
+  video { image-rendering: pixelated; background: var(--bg); }
+  #controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel); }
+  #controls button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+  #controls button.on { border-color: var(--accent); color: var(--accent); }
+  #seek { flex: 1; min-width: 240px; accent-color: var(--accent); }
+  #time { min-width: 150px; font-variant-numeric: tabular-nums; color: var(--dim); }
+  .group { display: flex; gap: 4px; }
+</style>
+</head>
+<body>
+<nav id="list"></nav>
+<main>
+  <h1 id="name"></h1>
+  <div id="stage"><video id="video" muted playsinline loop></video></div>
+  <div id="controls">
+    <button id="play">Pause</button>
+    <div class="group">
+      <button id="back" title="Image précédente (←)">◀</button>
+      <button id="next" title="Image suivante (→)">▶</button>
+    </div>
+    <div class="group" id="speeds"></div>
+    <input id="seek" type="range" min="0" max="1000" value="0">
+    <span id="time"></span>
+    <div class="group" id="zooms"></div>
+  </div>
+</main>
+<script>
+// Videos are filmed with every animation `pace` times slower: playing them `pace` times faster
+// gives the real speed, and the slower speeds are fractions of it.
+const SPEEDS = [1, 0.5, 0.25]
+const ZOOMS = [1, 2, 4]
+// The output runs at 144 Hz: one frame of the recording.
+const FRAME = 1 / 144
+
+const video = document.getElementById("video")
+const seek = document.getElementById("seek")
+const time = document.getElementById("time")
+const play = document.getElementById("play")
+let pace = 1
+let speed = 1
+let zoom = 1
+const names = { dark: "Sombre", light: "Clair" }
+
+function buttons(container, values, label, pick) {
+  for (const value of values) {
+    const button = document.createElement("button")
+    button.textContent = label(value)
+    button.onclick = () => {
+      pick(value)
+      for (const other of container.children) other.classList.toggle("on", other === button)
+    }
+    container.append(button)
+  }
+  container.firstChild.classList.add("on")
+}
+
+buttons(document.getElementById("speeds"), SPEEDS, value => "×" + String(value).replace(".", ","), value => {
+  speed = value
+  video.playbackRate = pace * speed
+})
+buttons(document.getElementById("zooms"), ZOOMS, value => "zoom " + value, value => {
+  zoom = value
+  fit()
+})
+
+function fit() {
+  if (video.videoWidth) video.style.width = video.videoWidth * zoom / devicePixelRatio + "px"
+}
+
+function show(entry, button) {
+  for (const other of document.querySelectorAll("nav button")) other.classList.toggle("on", other === button)
+  document.getElementById("name").textContent = `${entry.id} · ${names[entry.mode]} · ${entry.title}`
+  video.src = entry.file
+  video.play()
+}
+
+function toggle() {
+  if (video.paused) video.play()
+  else video.pause()
+}
+
+function step(frames) {
+  video.pause()
+  video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + frames * FRAME))
+}
+
+video.onloadedmetadata = () => {
+  video.playbackRate = pace * speed
+  fit()
+}
+video.onplay = video.onpause = () => { play.textContent = video.paused ? "Lecture" : "Pause" }
+video.ontimeupdate = () => {
+  if (!video.duration) return
+  seek.value = video.currentTime / video.duration * 1000
+  time.textContent = Math.round(video.currentTime / pace * 1000) + " ms réelles"
+}
+seek.oninput = () => {
+  video.pause()
+  video.currentTime = seek.value / 1000 * video.duration
+}
+play.onclick = toggle
+document.getElementById("back").onclick = () => step(-1)
+document.getElementById("next").onclick = () => step(1)
+document.onkeydown = event => {
+  if (event.key === " ") toggle()
+  else if (event.key === "ArrowLeft") step(-1)
+  else if (event.key === "ArrowRight") step(1)
+  else return
+  event.preventDefault()
+}
+
+fetch("index.json").then(response => response.json()).then(index => {
+  pace = index.pace
+  const list = document.getElementById("list")
+  let heading = ""
+  for (const entry of index.videos) {
+    if (entry.mode !== heading) {
+      heading = entry.mode
+      const title = document.createElement("h2")
+      title.textContent = names[heading]
+      list.append(title)
+    }
+    const button = document.createElement("button")
+    const id = document.createElement("b")
+    id.textContent = entry.id
+    button.append(id, entry.title)
+    button.onclick = () => show(entry, button)
+    list.append(button)
+  }
+  const first = list.querySelector("button")
+  if (first) first.click()
+})
+</script>
+</body>
+</html>

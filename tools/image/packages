@@ -1,0 +1,15 @@
+# Dev image only: the bare Arch Linux system install/run starts from (tools/image/build adds the
+# kernel of the architecture), plus the tools the test harness needs (hostapd and dnsmasq: a
+# simulated Wi-Fi network). Never shipped to users.
+
+base
+openssh
+sudo
+grim
+# Films the animations at their real timing (tools/anim, ADR 0023).
+wf-recorder
+jq
+libnotify
+git
+hostapd
+dnsmasq

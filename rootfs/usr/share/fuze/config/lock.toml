@@ -1,0 +1,6 @@
+# Unlock with an enrolled finger too (Settings > Users enrolls them), when the computer has a reader.
+fingerprint = true
+# Behind the lock screen: the desktop's wallpaper, or its own (a file in the wallpaper library,
+# empty for the theme's picture). `fuze wallpaper set lock` picks it.
+wallpaper_same = true
+wallpaper = ""

@@ -1,0 +1,2 @@
+# Desktop entry ids the launcher never lists: tools pulled in as dependencies, not apps people open.
+hidden = ["avahi-discover", "bssh", "bvnc", "lstopo", "qv4l2", "qvidcap", "uuctl"]

@@ -1,0 +1,13 @@
+# Apps kept off the workspaces, summoned centered over everything. A pad is its app: the island
+# shows the app's own name, `name` is only the id of its hidden workspace (the class, by default).
+# app: desktop entry id launched on first open. class: the exact window class, case ignored; the
+# class the app's entry declares, if any, replaces it.
+# `fuze pads add-app/remove/attach` edits this list (the launcher's "Make this window a pad" too).
+# multi: the app opens several windows (a browser); only the one the pad launched stays in it.
+# key: optional direct shortcut, on top of pad_toggle.
+
+[[pads]]
+name = "brave-browser"
+app = "brave-browser"
+class = "brave-browser"
+multi = true

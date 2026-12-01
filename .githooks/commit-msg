@@ -1,0 +1,13 @@
+#!/bin/bash
+# Conventional Commits with the area as scope (AGENTS.md, Git).
+set -euo pipefail
+
+subject=$(head -n1 "$1")
+# Messages git writes itself.
+[[ $subject =~ ^(Merge |Revert \"|fixup! |squash! ) ]] && exit 0
+pattern='^(feat|fix|perf|refactor|test|docs|build|ci|chore|revert)\([a-z0-9,-]+\)!?: [^ ]'
+if ! [[ $subject =~ $pattern ]]; then
+  echo "commit-msg: \"$subject\"" >&2
+  echo "commit-msg: expected type(scope): summary, as in fix(shell): the dock keeps its order" >&2
+  exit 1
+fi

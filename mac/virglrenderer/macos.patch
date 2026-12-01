@@ -1,0 +1,86 @@
+diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
+index 4bf88e0..b792f05 100644
+--- a/src/vrend/vrend_renderer.c
++++ b/src/vrend/vrend_renderer.c
+@@ -8665,2 +8665,3 @@ static int vrend_resource_alloc_texture(struct vrend_resource *gr,
+    const bool format_can_texture_storage = has_feature(feat_texture_storage) &&
++        (pr->nr_samples < 2 || has_feature(feat_storage_multisample)) &&
+         (tex_conv_table[format].flags & VIRGL_TEXTURE_CAN_TEXTURE_STORAGE);
+@@ -8822,3 +8823,3 @@ static int vrend_resource_alloc_texture(struct vrend_resource *gr,
+-   if (!format_can_texture_storage) {
++   if (!format_can_texture_storage && pr->nr_samples < 2) {
+       glTexParameteri(gr->target, GL_TEXTURE_BASE_LEVEL, 0);
+       glTexParameteri(gr->target, GL_TEXTURE_MAX_LEVEL, pr->last_level);
+@@ -12966,11 +12966,15 @@ void *vrend_renderer_get_cursor_contents(struct pipe_resource *pres,
+       glGetTexImage(res->target, 0, format, type, data);
+    }
+ 
++   /*
++    * A cursor arrives from the guest as a transfer, top row first, and
++    * glGetTexImage returns it in that order: no turning over (it showed the
++    * pointer upside down on macOS).
++    */
+    for (h = 0; h < res->base.height0; h++) {
+-      uint32_t doff = (res->base.height0 - h - 1) * res->base.width0 * blsize;
+-      uint32_t soff = h * res->base.width0 * blsize;
++      uint32_t off = h * res->base.width0 * blsize;
+ 
+-      memcpy(data2 + doff, data + soff, res->base.width0 * blsize);
++      memcpy(data2 + off, data + off, res->base.width0 * blsize);
+    }
+    free(data);
+    glBindTexture(res->target, 0);
+diff --git a/src/vrend/vrend_shader.c b/src/vrend/vrend_shader.c
+index 6a26fdf..d0712e6 100644
+--- a/src/vrend/vrend_shader.c
++++ b/src/vrend/vrend_shader.c
+@@ -33,6 +33,9 @@
+ #include <math.h>
+ #include <errno.h>
+ #include "vrend_shader.h"
++#ifdef __APPLE__
++#include <epoxy/gl.h>
++#endif
+ #include "vrend_debug.h"
+ 
+ #include "vrend_strbuf.h"
+@@ -6172,6 +6175,17 @@ prolog(struct tgsi_iterate_context *iter)
+ static void emit_ext(struct vrend_glsl_strbufs *glsl_strbufs, const char *name,
+                      const char *verb)
+ {
++#ifdef __APPLE__
++   /*
++    * macOS OpenGL 4.1 core lists no extension it took into the core, and its
++    * compiler refuses "#extension" for any extension it does not list: what the
++    * GLSL version already gives needs no directive.
++    */
++   char full[128];
++   snprintf(full, sizeof(full), "GL_%s", name);
++   if (!epoxy_has_gl_extension(full))
++      return;
++#endif
+    emit_ver_extf(glsl_strbufs, "#extension GL_%s : %s\n", name, verb);
+ }
+ 
+diff --git a/src/vrend/vrend_formats.c b/src/vrend/vrend_formats.c
+--- a/src/vrend/vrend_formats.c
++++ b/src/vrend/vrend_formats.c
+@@ -650,7 +650,6 @@ void vrend_check_texture_multisample(struct vrend_format_table *table,
+ {
+    bool is_desktop_gl = epoxy_is_desktop_gl();
+    for (int i = 0; i < VIRGL_FORMAT_MAX_EXTENDED; i++) {
+-      bool function_available =
+-         (table[i].flags & VIRGL_TEXTURE_CAN_TEXTURE_STORAGE) ? enable_storage : is_desktop_gl;
++      bool function_available = is_desktop_gl || enable_storage;
+
+       if (table[i].internalformat != 0 &&
+@@ -659,7 +658,8 @@ void vrend_check_texture_multisample(struct vrend_format_table *table,
+          GLuint tex_id;
+          glGenTextures(1, &tex_id);
+          glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, tex_id);
+-         if (table[i].flags & VIRGL_TEXTURE_CAN_TEXTURE_STORAGE) {
++         /* GL 4.1 can allocate multisample images without immutable storage. */
++         if (enable_storage && (table[i].flags & VIRGL_TEXTURE_CAN_TEXTURE_STORAGE)) {
+             glTexStorage2DMultisample(GL_TEXTURE_2D_MULTISAMPLE, 2,
+                                       table[i].internalformat, 32, 32, GL_TRUE);
+          } else {

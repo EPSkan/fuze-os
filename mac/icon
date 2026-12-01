@@ -1,0 +1,40 @@
+#!/bin/bash
+# summary: Render the canonical Fuze head and theme tokens into the macOS app icon.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+output=${1:?Usage: mac/icon <output.icns>}
+tmp=$(mktemp -d "$repo/build/fuze-icon.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+ln -s "$repo/themes" "$tmp/themes"
+ln -s "$repo/rootfs/usr/share/fuze/config" "$tmp/config"
+ln -s "$repo/rootfs/usr/share/fuze/brand" "$tmp/brand"
+target=$repo/target/cargo
+"$repo/tools/machine" env CARGO_TARGET_DIR="$target" cargo build --locked --quiet --manifest-path "$repo/cli/Cargo.toml"
+"$repo/tools/machine" "$repo/packaging/boot-assets" "$(dirname -- "$output")/boot" "$tmp" "$target/debug/fuze"
+token() { jq -r ".brand.$1" "$(dirname -- "$output")/boot/theme.json"; }
+red=$(token red) paper=$(token paper)
+canvas=$(token app_icon.canvas) tile=$(token app_icon.tile)
+radius=$(token app_icon.radius) height=$(token app_icon.head_height)
+head=$repo/rootfs/usr/share/fuze/brand/fuze-head.svg
+viewbox=$(sed -n 's/.*viewBox="\([^"]*\)".*/\1/p' "$head" | head -n1)
+inner=$(tr '\n' ' ' <"$head" | sed -e 's/.*<svg[^>]*>//' -e 's|</svg>.*||' -e "s/currentColor/$red/g")
+awk -v canvas="$canvas" -v tile="$tile" -v radius="$radius" -v height="$height" \
+    -v red="$red" -v paper="$paper" -v viewbox="$viewbox" -v inner="$inner" 'BEGIN {
+  split(viewbox, box, " "); width = height * box[3] / box[4]; inset = (canvas - tile) / 2;
+  printf "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 %s %s\">", canvas, canvas;
+  printf "<rect x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" rx=\"%s\" fill=\"%s\"/>", inset, inset, tile, tile, radius, paper;
+  printf "<svg x=\"%s\" y=\"%s\" width=\"%s\" height=\"%s\" viewBox=\"%s\" fill=\"%s\">%s</svg></svg>",
+      (canvas - width) / 2, (canvas - height) / 2, width, height, viewbox, red, inner;
+}' >"$tmp/icon.svg"
+mkdir "$tmp/Fuze.iconset"
+"$repo/tools/machine" rsvg-convert -w 1024 -h 1024 "$tmp/icon.svg" -o "$tmp/Fuze.iconset/icon_512x512@2x.png"
+for size in 16 32 128 256 512; do
+  for scale in 1 2; do
+    suffix=""
+    (( scale == 1 )) || suffix=@2x
+    sips -z "$((size * scale))" "$((size * scale))" "$tmp/Fuze.iconset/icon_512x512@2x.png" \
+      --out "$tmp/Fuze.iconset/icon_${size}x${size}$suffix.png" >/dev/null
+  done
+done
+iconutil -c icns "$tmp/Fuze.iconset" -o "$output"

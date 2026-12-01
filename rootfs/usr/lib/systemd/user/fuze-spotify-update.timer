@@ -1,0 +1,11 @@
+[Unit]
+Description=Update Spotify before it asks to at launch
+
+# spotify-launcher downloads a new version at launch once its last check is a day old: checked
+# twice a day, it never is.
+[Timer]
+OnStartupSec=1min
+OnUnitActiveSec=12h
+
+[Install]
+WantedBy=timers.target

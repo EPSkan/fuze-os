@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Fuze OS
+Comment=The Fuze OS desktop
+Exec=fuze-login
+TryExec=uwsm
+DesktopNames=Hyprland
+Type=Application

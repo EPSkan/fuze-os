@@ -1,0 +1,92 @@
+#!/bin/bash
+# summary: Run a command in the build machine, an Arch Linux of the host's architecture: OrbStack on a Mac, the host itself on Arch (WSL included), a podman or docker container on any other Linux. --root runs it as root.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+name=fuze-dev
+# Everything the build and the tests run in the machine (test/lib.sh: in_build_machine).
+toolchain=(librsvg ttf-liberation iso-codes xkeyboard-config kbd ttyd arch-install-scripts e2fsprogs qemu-img base-devel sudo git rust lua gtk4 libadwaita
+  nodejs jq fish hyprland qt6-shadertools cmake ninja python hyprwayland-scanner vulkan-headers)
+# Arch Linux ARM builds no Haskell, so no shellcheck: the lint runs on x86_64 and on the Mac.
+[[ $(uname -m) == x86_64 ]] && toolchain+=(shellcheck)
+# OrbStack's client can hang after the command inside the machine has exited: every call but the
+# user's own command gets a deadline, in seconds. FUZE_ORB_TIMEOUT shortens it for the tests.
+orb_timeout=${FUZE_ORB_TIMEOUT:-60}
+orb_install_timeout=1800
+
+root=""
+if [[ ${1:-} == --root ]]; then
+  root=1
+  shift
+fi
+(( $# )) || { echo "usage: tools/machine [--root] <command>..." >&2; exit 1; }
+
+# A clone commits through the repository's hooks without anyone having to remember it.
+[[ $(git -C "$repo" config core.hooksPath || true) == .githooks ]] || git -C "$repo" config core.hooksPath .githooks
+
+bounded() {
+  local limit=$1 pid ticks
+  shift
+  "$@" &
+  pid=$!
+  for (( ticks = limit * 10; ticks > 0; ticks-- )); do
+    kill -0 "$pid" 2>/dev/null || { wait "$pid"; return; }
+    sleep 0.1
+  done
+  kill "$pid"
+  echo "tools/machine: OrbStack stopped responding, killed '$*' after $limit s" >&2
+  exit 1
+}
+
+case $(uname -s) in
+  Darwin)
+    if [[ -z ${FUZE_TOOLCHAIN_READY:-} ]]; then
+      machines=$(bounded "$orb_timeout" orb list -q)
+      grep -qx "$name" <<< "$machines" || orb create arch "$name"
+      missing=$(bounded "$orb_timeout" orb -m "$name" pacman -T "${toolchain[@]}" < /dev/null) || (( $? == 127 ))
+      # shellcheck disable=SC2086
+      [[ -z $missing ]] || bounded "$orb_install_timeout" orb -m "$name" sudo pacman -Syu --noconfirm $missing >/dev/null < /dev/null
+    fi
+    exec orb -m "$name" ${root:+sudo} env FUZE_MACHINE=1 "$@"
+    ;;
+  Linux)
+    if [[ -f /etc/arch-release ]]; then
+      if [[ -z ${FUZE_TOOLCHAIN_READY:-} ]]; then
+        missing=$(pacman -T "${toolchain[@]}" < /dev/null || true)
+        # The developer's own system (Arch, WSL): no upgrade behind their back, only what is missing.
+        # shellcheck disable=SC2086
+        [[ -z $missing ]] || sudo pacman -S --needed $missing
+      fi
+      if [[ -n $root ]]; then
+        exec sudo env FUZE_MACHINE=1 "$@"
+      fi
+      exec env FUZE_MACHINE=1 "$@"
+    fi
+    engine=$(command -v docker || command -v podman) ||
+      { echo "tools/machine: needs Arch Linux, podman or docker" >&2; exit 1; }
+    if [[ -z $("$engine" ps -aq --filter "name=^$name\$") ]]; then
+      # Privileged: the image build mounts and chroots. The checkout keeps its host path, so a
+      # path printed or stored inside means the same outside. The image is x86_64 only.
+      "$engine" run -d --name "$name" --privileged --network host -v "$repo:$repo" \
+        docker.io/archlinux/archlinux:latest sleep infinity >/dev/null
+      # The container's pacman.conf skips man pages and locales: images built from it would too.
+      "$engine" exec "$name" sed -i '/^NoExtract/d' /etc/pacman.conf
+      # pacman's download sandbox needs seccomp filters some hosts refuse (x86_64 emulation).
+      "$engine" exec "$name" sed -i 's/^\[options\]$/&\nDisableSandbox/' /etc/pacman.conf
+      "$engine" exec "$name" pacman -Syu --noconfirm --needed "${toolchain[@]}" >/dev/null
+      # Files written in the checkout belong to the host user: the same uid works inside.
+      "$engine" exec "$name" useradd -m -u "$(id -u)" -U dev
+      "$engine" exec "$name" sh -c 'echo "dev ALL=(ALL:ALL) NOPASSWD: ALL" >/etc/sudoers.d/dev'
+    fi
+    "$engine" start "$name" >/dev/null
+    user=$(id -u) dir=$repo tty=()
+    [[ -n $root ]] && user=0
+    [[ $PWD == "$repo"* ]] && dir=$PWD
+    [[ -t 0 && -t 1 ]] && tty=(-it)
+    exec "$engine" exec "${tty[@]}" --user "$user" -w "$dir" -e FUZE_MACHINE=1 "$name" "$@"
+    ;;
+  *)
+    echo "tools/machine: $(uname -s) is not supported, use WSL on Windows (docs/dev.md)" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,412 @@
+#!/bin/bash
+# summary: Drive the dev VM from a Mac, a Linux PC or WSL: build, start, stop, reset, ssh, shot, status.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+build=$repo/build
+state=$HOME/.local/state/fuze-dev
+key=$state/id_ed25519
+ssh_port=${FUZE_VM_SSH_PORT:-2222}
+cpus=${FUZE_VM_CPUS:-6}
+memory=${FUZE_VM_MEMORY:-6G}
+outputs=${FUZE_VM_OUTPUTS:-8}
+qmp_event_interval=0.05
+lock=$build/vm.lock
+lock_poll=1
+# The VM has the host's architecture: hardware virtualization, no emulation.
+arch=$(uname -m)
+[[ $arch == arm64 ]] && arch=aarch64
+# QEMU drawing on the Mac GPU (mac/runtime) when built, else the system's.
+qemu_bin=${FUZE_QEMU:-qemu-system-$arch}
+[[ -z ${FUZE_QEMU:-} && -x $build/runtime/prefix/bin/qemu-system-aarch64 ]] && qemu_bin=$build/runtime/prefix/bin/qemu-system-aarch64
+
+# shellcheck source=packaging/lists.sh
+source "$repo/packaging/lists.sh"
+
+ssh_opts=(-q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -i "$key" -p "$ssh_port")
+
+usage() {
+  cat <<USAGE
+Usage: tools/vm <command>
+  build          build the image in the build machine (tools/machine)
+  start [--window|--launcher]  boot the VM headless, in a QEMU window, or for the Mac launcher
+                 (disk changes go to an overlay)
+  mac [--screen NAME]...  boot the VM for the launcher if needed and open it on every Mac
+                 screen, or only those whose name holds NAME (e.g. --screen MAG)
+  stop           power the VM off
+  reset          stop and drop the overlay: next start is a clean image
+  deploy         rebuild the fuze package and install it in the running VM
+  test           run the acceptance tests (test/vm.d) against the running VM
+  key <qcode>... press keys together, e.g. 'key meta_l spc' (QEMU qcodes)
+  click <x> <y>  left click at a point of the layout, in logical pixels
+  double-click <x> <y>  double click without reconnecting between presses
+  button <name> <down|up>  press or release left, middle, right, wheel-up or wheel-down
+  move <x> <y>   move the pointer there without clicking (hover)
+  path '<x> <y> <ms>'...  move the pointer through these stops, pausing <ms> after each
+  drag <x1> <y1> <x2> <y2>  press at the first point, move to the second, release
+  screendump <file.png>  what the first screen shows right now, even before any session (boot)
+  ssh [cmd...]   open a shell, or run a command, as user 'dev'
+  shot [file]    screenshot every output to file (default build/shot.png)
+  status         print whether the VM is running
+  session -- <command>  run a command holding the VM: its tools/vm calls do not wait for the VM
+USAGE
+}
+
+# The worktrees share one VM, and it holds the last deploy: a command that drives it holds
+# build/vm.lock, a directory with the holder's pid, which also excludes agents taking it by hand.
+hold_vm() {
+  local holder ancestor=$$ told=-60
+  holder=$(cat "$lock/pid" 2>/dev/null) || true
+  # Called from within the holder (tools/vm session, a hand-taken lock): it already holds the VM.
+  while [[ -n $holder ]] && (( ancestor > 1 )); do
+    if [[ $ancestor == "$holder" ]]; then
+      # The commands after a failed deploy would drive the desktop it did not replace.
+      [[ ! -e $lock/deploying ]] || { echo "tools/vm: the deploy failed, this session stops" >&2; exit 1; }
+      return
+    fi
+    ancestor=$(ps -o ppid= -p "$ancestor" | tr -d ' ') || break
+  done
+  mkdir -p "$build"
+  until mkdir "$lock" 2>/dev/null; do
+    holder=$(cat "$lock/pid" 2>/dev/null) || true
+    if [[ -n $holder ]] && ! kill -0 "$holder" 2>/dev/null; then
+      rm -rf "$lock"
+      continue
+    fi
+    if (( SECONDS - told >= 60 )); then
+      told=$SECONDS
+      echo "tools/vm: waiting for the VM, held by pid ${holder:-?} ($(cat "$lock/command" 2>/dev/null || echo ?)) since $(cat "$lock/since" 2>/dev/null || echo ?)" >&2
+    fi
+    sleep "$lock_poll"
+  done
+  echo $$ > "$lock/pid"
+  trap 'rm -rf "$lock"' EXIT
+  echo "tools/vm $*" > "$lock/command"
+  date '+%d/%m %H:%M:%S' > "$lock/since"
+}
+
+running() { [[ -f $build/qemu.pid ]] && kill -0 "$(cat "$build/qemu.pid")" 2>/dev/null; }
+
+ensure_key() {
+  mkdir -p "$state" "$build"
+  [[ -f $key ]] || ssh-keygen -q -t ed25519 -N '' -C fuze-dev -f "$key"
+  cp "$key.pub" "$build/dev-key.pub"
+}
+
+wait_ssh() {
+  local tries=${1:-60}
+  until ssh "${ssh_opts[@]}" dev@127.0.0.1 true 2>/dev/null; do
+    (( --tries )) || { echo "VM did not answer on SSH, see $build/serial.log" >&2; exit 1; }
+    sleep 1
+  done
+}
+
+cmd_build() {
+  ensure_key
+  "$repo/tools/package"
+  "$repo/tools/machine" "$repo/tools/image/btvirt"
+  "$repo/tools/machine" --root "$repo/tools/image/build"
+}
+
+cmd_start() {
+  local tool
+  for tool in "$qemu_bin" qemu-img nc ssh; do
+    command -v "$tool" >/dev/null || { echo "tools/vm: $tool is missing (docs/dev.md)" >&2; exit 1; }
+  done
+  local display=none gpu=virtio-gpu-pci machine="virt,highmem=on" kernel=Image console=ttyAMA0
+  [[ $arch == x86_64 ]] && machine=q35 kernel=vmlinuz-linux console=ttyS0
+  local accel=hvf cpu=host boot=60
+  if [[ $(uname -s) == Linux ]]; then
+    accel=kvm
+    if [[ ! -w /dev/kvm ]]; then
+      accel=tcg cpu=max boot=900
+      echo "No writable /dev/kvm: the VM is emulated, many times slower (docs/dev.md)" >&2
+    fi
+  fi
+  case ${1:-} in
+    --window)
+      if [[ $(uname -s) == Darwin ]]; then
+        display="cocoa,zoom-to-fit=on,show-cursor=on,full-grab=on"
+      else
+        # VirGL through the host's OpenGL; FUZE_VM_GL=0 where the host has none (a WSL
+        # without GPU driver): the guest then draws on its CPU.
+        display="gtk,show-cursor=on"
+        [[ ${FUZE_VM_GL:-1} == 1 ]] && gpu=virtio-gpu-gl-pci display+=",gl=on"
+      fi
+      ;;
+    # The Mac launcher (mac/) attaches to the control socket and shows every output.
+    --launcher) display="dbus,p2p=yes" ;;
+  esac
+  # The GPU: rendered by the Mac's (VirGL) when this QEMU can and the launcher shows it.
+  if [[ $display == dbus* ]] && "$qemu_bin" -device help 2>/dev/null | grep -q '"virtio-gpu-gl-pci"'; then
+    gpu=virtio-gpu-gl-pci display+=",gl=on"
+  fi
+  running && { echo "VM already running"; return; }
+  [[ -f $build/base.qcow2 ]] || { echo "No image, run: tools/vm build" >&2; exit 1; }
+  [[ -f $build/disk.qcow2 ]] || qemu-img create -q -f qcow2 -F qcow2 -b base.qcow2 "$build/disk.qcow2"
+  rm -f "$build/serial.log"
+  local qemu=("$qemu_bin"
+    # -vga none: q35 adds a standard VGA card, a second GPU Hyprland would render to.
+    -machine "$machine" -vga none -accel "$accel" -cpu "$cpu" -smp "$cpus" -m "$memory"
+    -kernel "$build/$kernel" -initrd "$build/initramfs-linux.img"
+    -append "root=LABEL=root rw $(<"$repo/packaging/kernel-cmdline") console=$console plymouth.ignore-serial-consoles"
+    -drive "file=$build/disk.qcow2,if=virtio,format=qcow2"
+    -device "virtio-net-pci,netdev=n0" -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$ssh_port-:22"
+    # Without xres/yres QEMU advertises 5120x2160 as preferred: software rendering at that size
+    # takes seconds per frame, and the login screen (no user display rule yet) drops keys meanwhile.
+    -device "$gpu,max_outputs=$outputs,xres=1920,yres=1080" -device virtio-keyboard-pci -device virtio-tablet-pci
+    # The guest tells the Mac launcher where its outputs sit (fuze displays link).
+    -device virtio-serial-pci -chardev "socket,id=link,path=$build/link.sock,server=on,wait=off"
+    -device "virtserialport,chardev=link,name=be.fuze.display"
+    # Intel HDA rather than virtio-sound: the Arch Linux ARM kernel ships no virtio_snd module.
+    -audiodev "none,id=snd0" -device intel-hda -device "hda-duplex,audiodev=snd0"
+    # The checkout that owns build/: a worktree's build/ links there, a path the guest cannot follow.
+    -virtfs "local,path=$(cd -P "$build/.." && pwd),mount_tag=fuze,security_model=none,readonly=on"
+    -display "$display" -serial "file:$build/serial.log"
+    -qmp "unix:$build/qmp.sock,server,nowait" -pidfile "$build/qemu.pid")
+  if [[ $display == none ]]; then
+    "${qemu[@]}" -daemonize
+  else
+    # Cocoa must own the main thread, and macOS frameworks (OpenGL) do not survive the fork of
+    # -daemonize: QEMU runs as a detached background process instead.
+    nohup "${qemu[@]}" >"$build/qemu.log" 2>&1 &
+  fi
+  wait_ssh "$boot"
+  echo "VM up: tools/vm ssh"
+}
+
+# The VM on every Mac screen, through the launcher app.
+cmd_mac() {
+  local app=$build/Fuze-dev.app
+  # Without the GPU runtime the guest draws on the CPU: far too slow on Mac screens.
+  [[ -x $build/runtime/prefix/bin/qemu-system-aarch64 ]] || "$repo/mac/runtime"
+  running || cmd_start --launcher
+  # A rebuild changes the signature, and macOS asks for the Accessibility permission again:
+  # only when the sources changed.
+  if [[ ! -d $app ]] || [[ -n $(find "$repo/mac/Sources" "$repo/mac/Package.swift" "$repo/mac/bundle" "$repo/mac/icon" \
+      "$repo/rootfs/usr/share/fuze/brand/fuze-head.svg" "$repo/themes/fuze/theme.toml" "$repo/packaging/boot-assets" \
+      -newer "$app/Contents/MacOS/Fuze" -print -quit) ]]; then
+    "$repo/mac/bundle" --dev >/dev/null
+  fi
+  open -n "$app" --args "$build" "$@"
+}
+
+cmd_stop() {
+  running || return 0
+  local pid
+  pid=$(cat "$build/qemu.pid")
+  # Shut the guest down cleanly (disk, pacman), and pull the plug only if it does not.
+  qmp '{"execute":"system_powerdown"}'
+  local tries=50
+  while kill -0 "$pid" 2>/dev/null && (( tries-- > 0 )); do
+    sleep 0.2
+  done
+  kill "$pid" 2>/dev/null || true
+  # QEMU deletes its pid file as it exits: wait for that, or it removes the next VM's.
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 0.2
+  done
+  rm -f "$build/qemu.pid" "$build/qmp.sock"
+}
+
+# Expanded on the Mac on purpose: the guest runs it before the command.
+guest_env='[[ -f /etc/profile.d/fuze-dev.sh ]] && source /etc/profile.d/fuze-dev.sh;'
+
+cmd_ssh() {
+  if (( $# )); then
+    # shellcheck disable=SC2029
+    ssh "${ssh_opts[@]}" dev@127.0.0.1 "$guest_env $*"
+  else
+    ssh "${ssh_opts[@]}" -t dev@127.0.0.1
+  fi
+}
+
+cmd_shot() {
+  local file=${1:-$build/shot.png}
+  # shellcheck disable=SC2029
+  # grim waits for a frame forever when the screen is off (idle timer): give up instead.
+  ssh "${ssh_opts[@]}" dev@127.0.0.1 "$guest_env timeout 10 grim -" > "$file"
+  echo "$file"
+}
+
+cmd_deploy() {
+  touch "$lock/deploying"
+  "$repo/tools/package"
+  # Use the same repository order as a new install before resolving replacements.
+  ssh "${ssh_opts[@]}" dev@127.0.0.1 'sudo bash -euo pipefail' < <(cat "$repo/rootfs/usr/share/fuze/i18n.sh" "$repo/rootfs/usr/share/fuze/configure-repository")
+  local lists=("$repo/packaging/packages.common") packages services user_services
+  [[ -f $repo/packaging/packages.$arch ]] && lists+=("$repo/packaging/packages.$arch")
+  # Same lists as the image build, so a running VM catches up without a rebuild.
+  packages=$(read_list "${lists[@]}" | tr '\n' ' ')
+  services=$(read_list "$repo/packaging/services.system" | tr '\n' ' ')
+  user_services=$(read_list "$repo/packaging/services.user" | tr '\n' ' ')
+  # QEMU boots the kernel of build/, from the image: a newer one on the disk would take away the
+  # running kernel's modules. The kernel moves with `tools/vm build`, never with pacman in the VM.
+  local kernel_package=linux-aarch64
+  [[ $arch == x86_64 ]] && kernel_package=linux
+  # shellcheck disable=SC2029
+  ssh "${ssh_opts[@]}" dev@127.0.0.1 "$guest_env set -e
+    # A VM stopped while pacman ran keeps its lock: drop it when no pacman is running.
+    pgrep -x pacman >/dev/null || sudo rm -f /var/lib/pacman/db.lck
+    grep -qx 'IgnorePkg = $kernel_package' /etc/pacman.conf || sudo sed -i 's/^\[options\]\$/&\nIgnorePkg = $kernel_package/' /etc/pacman.conf
+    # Worktrees build packages of the same name and version: one cached from another would fail
+    # its checksum.
+    sudo rm -f /var/cache/pacman/pkg/fuze*
+    sudo pacman -Syu --noconfirm --needed $packages >/dev/null
+    sudo pacman -S --noconfirm fuze >/dev/null
+    sudo systemctl enable $services 2>/dev/null
+    sudo systemctl --global enable $user_services 2>/dev/null
+    systemctl --user daemon-reload
+    hyprctl reload >/dev/null
+    systemctl --user restart fuze-shell fuze-appearance
+    systemctl --user try-restart fuze-display-link"
+  rm "$lock/deploying"
+}
+
+cmd_key() {
+  (( $# )) || { echo "usage: tools/vm key <qcode>..." >&2; exit 1; }
+  local keys
+  keys=$(printf '{"type":"qcode","data":"%s"},' "$@")
+  qmp "{\"execute\":\"send-key\",\"arguments\":{\"keys\":[${keys%,}]}}"
+}
+
+# -w 1: OpenBSD's nc (Linux) waits for the server to hang up after its input ends, and QMP never
+# does; an idle second ends it. The Mac's nc ends with its input either way.
+# A number after an event is the pause after it, in milliseconds (tools/vm path).
+qmp() {
+  {
+    echo '{"execute":"qmp_capabilities"}'
+    sleep 0.2
+    while (( $# )); do
+      printf '%s\n' "$1"
+      shift
+      if [[ ${1:-} =~ ^[0-9]+$ ]]; then
+        sleep "$(( $1 / 1000 )).$(printf '%03d' $(( $1 % 1000 )))"
+        shift
+      else
+        # Separate button transitions so libinput does not discard a double-click as contact bounce.
+        sleep "$qmp_event_interval"
+      fi
+    done
+    sleep 0.3
+  } | nc -w 1 -U "$build/qmp.sock" >/dev/null
+}
+
+# The tablet takes absolute positions from 0 to 32767 across the whole layout, every screen
+# together, in logical pixels.
+screen_size() {
+  # shellcheck disable=SC2029
+  read -r width height < <(ssh "${ssh_opts[@]}" dev@127.0.0.1 "$guest_env hyprctl monitors -j | jq -r '[.[] | if .transform % 2 == 1 then {r: (.x + .height / .scale), b: (.y + .width / .scale)} else {r: (.x + .width / .scale), b: (.y + .height / .scale)} end] | \"\(map(.r) | max | floor) \(map(.b) | max | floor)\"'")
+}
+pointer() {
+  printf '{"execute":"input-send-event","arguments":{"events":[{"type":"abs","data":{"axis":"x","value":%d}},{"type":"abs","data":{"axis":"y","value":%d}}]}}' \
+    $(( $1 * 32767 / width )) $(( $2 * 32767 / height ))
+}
+button() {
+  printf '{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":%s,"button":"%s"}}]}}' "$1" "${2:-left}"
+}
+
+cmd_button() {
+  (( $# == 2 )) || { echo "usage: tools/vm button <name> <down|up>" >&2; exit 1; }
+  case $1 in
+    left | middle | right | wheel-up | wheel-down) ;;
+    *) echo "Unknown mouse button: $1" >&2; exit 1 ;;
+  esac
+  case $2 in
+    down) qmp "$(button true "$1")" ;;
+    up) qmp "$(button false "$1")" ;;
+    *) echo "Expected down or up: $2" >&2; exit 1 ;;
+  esac
+}
+
+cmd_click() {
+  local count=$1
+  shift
+  (( $# == 2 )) || { echo "usage: tools/vm click <x> <y>" >&2; exit 1; }
+  local width height index events=()
+  screen_size
+  # Move just beside the point first: a button press only reaches a surface the pointer moved onto.
+  events+=("$(pointer $(( $1 + 10 )) "$2")" "$(pointer "$1" "$2")")
+  for (( index = 0; index < count; index++ )); do
+    events+=("$(button true)" "$(button false)")
+  done
+  qmp "${events[@]}"
+}
+
+# One QMP session for the whole path, so the stops keep their timing.
+cmd_path() {
+  (( $# )) || { echo "usage: tools/vm path '<x> <y> <ms>'..." >&2; exit 1; }
+  local width height stop x y ms events=()
+  screen_size
+  for stop in "$@"; do
+    read -r x y ms <<<"$stop"
+    [[ $ms =~ ^[0-9]+$ ]] || { echo "tools/vm path: '$stop' is not '<x> <y> <ms>'" >&2; exit 1; }
+    events+=("$(pointer "$x" "$y")" "$ms")
+  done
+  qmp "${events[@]}"
+}
+
+cmd_move() {
+  (( $# == 2 )) || { echo "usage: tools/vm move <x> <y>" >&2; exit 1; }
+  local width height
+  screen_size
+  qmp "$(pointer $(( $1 + 1 )) "$2")" "$(pointer "$1" "$2")"
+}
+
+cmd_drag() {
+  (( $# == 4 )) || { echo "usage: tools/vm drag <x1> <y1> <x2> <y2>" >&2; exit 1; }
+  local width height step events=()
+  screen_size
+  events+=("$(pointer $(( $1 + 10 )) "$2")" "$(pointer "$1" "$2")" "$(button true)")
+  for step in 1 2 3 4 5 6 7 8 9 10; do
+    events+=("$(pointer $(( $1 + ($3 - $1) * step / 10 )) $(( $2 + ($4 - $2) * step / 10 )))")
+  done
+  qmp "${events[@]}" "$(button false)"
+}
+
+cmd_screendump() {
+  (( $# == 1 )) || { echo "usage: tools/vm screendump <file.png>" >&2; exit 1; }
+  local file
+  file=$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")
+  qmp "{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"$file\",\"format\":\"png\"}}"
+}
+
+cmd_test() {
+  running || { echo "VM not running: tools/vm start" >&2; exit 1; }
+  local file failed=()
+  for file in "$repo"/test/vm.d/*-test.sh; do
+    bash "$file" || failed+=("${file#"$repo"/}")
+  done
+  if (( ${#failed[@]} )); then
+    printf 'FAILED: %s\n' "${failed[@]}" >&2
+    exit 1
+  fi
+  echo "All VM tests passed."
+}
+
+case ${1:-} in
+  start | mac | stop | reset | deploy | test | key | click | double-click | button | move | path | drag | screendump | ssh | shot | session) hold_vm "$@" ;;
+esac
+
+case ${1:-} in
+  build) cmd_build ;;
+  start) shift; cmd_start "$@" ;;
+  stop) cmd_stop ;;
+  reset) cmd_stop; rm -f "$build/disk.qcow2" ;;
+  deploy) cmd_deploy ;;
+  mac) shift; cmd_mac "$@" ;;
+  test) cmd_test ;;
+  key) shift; cmd_key "$@" ;;
+  click) shift; cmd_click 1 "$@" ;;
+  double-click) shift; cmd_click 2 "$@" ;;
+  button) shift; cmd_button "$@" ;;
+  move) shift; cmd_move "$@" ;;
+  path) shift; cmd_path "$@" ;;
+  drag) shift; cmd_drag "$@" ;;
+  screendump) shift; cmd_screendump "$@" ;;
+  ssh) shift; cmd_ssh "$@" ;;
+  shot) shift; cmd_shot "$@" ;;
+  status) running && echo running || echo stopped ;;
+  session) [[ ${2:-} == -- && -n ${3:-} ]] || { usage; exit 1; }; shift 2; "$@" ;;
+  *) usage; exit 1 ;;
+esac

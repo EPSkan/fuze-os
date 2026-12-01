@@ -1,0 +1,42 @@
+# The optional apps (ADR 0047): never installed by default, added and removed from Settings > Apps
+# or with `fuze apps install|remove <app>`. `app` is the desktop entry id, `name` what the list
+# shows, `packages` what pacman installs everywhere, or a list under one architecture's name for an
+# app packaged only there. An app that updates itself is an `appimage` instead (ADR 0051), the
+# address of its latest release for each architecture, kept in the user's home where its updater
+# can replace it. A `webapp` is the address Brave opens as an app, for each architecture. `class` is
+# the window class of an AppImage or a web app when it is not the id. `pad`, the name of the pad
+# made for the app when it is installed. `service`, a user service run at install until it ends:
+# what the app would otherwise do at its first launch.
+
+[[apps]]
+app = "orca-ide"
+name = "Orca"
+class = "orca"
+appimage = { x86_64 = "https://github.com/stablyai/orca/releases/latest/download/orca-linux.AppImage", aarch64 = "https://github.com/stablyai/orca/releases/latest/download/orca-linux-arm64.AppImage" }
+
+# Discord and Spotify publish no Linux client for ARM: their web apps there (docs/apps.md).
+[[apps]]
+app = "discord"
+name = "Discord"
+pad = "discord"
+x86_64 = ["discord"]
+webapp = { aarch64 = "https://discord.com/app" }
+class = "brave-discord.com__app-Default"
+
+[[apps]]
+app = "spotify-launcher"
+name = "Spotify"
+pad = "spotify"
+x86_64 = ["spotify-launcher"]
+service = "fuze-spotify-update.service"
+webapp = { aarch64 = "https://open.spotify.com" }
+class = "brave-open.spotify.com__-Default"
+
+# Arch packages Obsidian for x86_64 only. The AppImage is the one Obsidian was installed from: the
+# app itself updates in the user's config folder.
+[[apps]]
+app = "obsidian"
+name = "Obsidian"
+x86_64 = ["obsidian"]
+appimage = { aarch64 = "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.14.4/Obsidian-1.14.4-arm64.AppImage" }
+class = "md.obsidian.Obsidian"

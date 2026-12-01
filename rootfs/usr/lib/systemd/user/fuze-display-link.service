@@ -1,0 +1,18 @@
+[Unit]
+Description=Share the screen arrangement with the Mac launcher
+# Only in the VM the Mac launcher runs, which brings this port.
+ConditionPathExists=/dev/virtio-ports/be.fuze.display
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+Type=exec
+# Both ways on one port: the layout goes out, the Mac's arrangement comes in.
+ExecStart=/bin/sh -c 'exec fuze displays link <>/dev/virtio-ports/be.fuze.display >&0'
+ExecStop=/bin/sh -c 'printf "{\"ready\":false}\n" >/dev/virtio-ports/be.fuze.display'
+Restart=on-failure
+Slice=session-graphical.slice
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,82 @@
+#!/bin/bash
+# summary: Install Fuze OS on an Arch Linux system, or on a root being built (--root): repo, packages, steps, services, boot.
+set -euo pipefail
+
+usage() {
+  fuze_tr "Usage: install/run --repo <url> [--root <dir>] [--unsigned]"
+  fuze_tr "  --repo      the Fuze package repository (https://… or file:///…)"
+  fuze_tr "  --root      install into this root (an image being built); default: this system"
+  fuze_tr "  --unsigned  accept unsigned packages (a local dev repository only)"
+  fuze_tr "Run as root from a checkout of the Fuze OS repository."
+}
+
+src=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=rootfs/usr/share/fuze/i18n.sh
+source "$src/rootfs/usr/share/fuze/i18n.sh"
+root=/
+repo=""
+siglevel="Required DatabaseOptional"
+while (( $# )); do
+  case $1 in
+    --repo) repo=$2; shift 2 ;;
+    --root) root=$2; shift 2 ;;
+    --unsigned) siglevel="Optional TrustAll"; shift ;;
+    *) usage; exit 1 ;;
+  esac
+done
+[[ -n $repo ]] || { usage; exit 1; }
+(( EUID == 0 )) || { fuze_tr "install/run: run as root" >&2; exit 1; }
+[[ -f $root/etc/arch-release ]] || { fuze_tr "install/run: {root} is not an Arch Linux system" "root=$root" >&2; exit 1; }
+
+arch=$(uname -m)
+case $arch in
+  aarch64 | x86_64) ;;
+  *) fuze_tr "install/run: {arch} is not a Fuze OS architecture" "arch=$arch" >&2; exit 1 ;;
+esac
+
+target() {
+  if [[ $root == / ]]; then
+    "$@"
+  else
+    arch-chroot "$root" "$@"
+  fi
+}
+# shellcheck source=packaging/lists.sh
+source "$src/packaging/lists.sh"
+
+fuze_tr "==> Package repository"
+bash "$src/rootfs/usr/share/fuze/configure-repository" "$root" "$repo" "$siglevel"
+
+fuze_tr "==> Packages"
+lists=("$src/packaging/packages.common")
+[[ -f $src/packaging/packages.$arch ]] && lists+=("$src/packaging/packages.$arch")
+mapfile -t packages < <(read_list "${lists[@]}")
+target pacman -Syu --noconfirm --needed "${packages[@]}" fuze
+
+fuze_tr "==> Services"
+mapfile -t services < <(read_list "$src/packaging/services.system")
+target systemctl enable "${services[@]}"
+mapfile -t user_services < <(read_list "$src/packaging/services.user")
+target systemctl --global enable "${user_services[@]}"
+
+fuze_tr "==> Setup steps"
+for step in "$src"/install/*.sh; do
+  target bash -euo pipefail -c 'set -a; source /usr/lib/environment.d/50-fuze.conf; set +a; source /dev/stdin' <"$step"
+done
+
+fuze_tr "==> Boot"
+cmdline=$(<"$src/packaging/kernel-cmdline")
+if compgen -G "$root/boot/loader/entries/*.conf" >/dev/null; then
+  for entry in "$root"/boot/loader/entries/*.conf; do
+    grep -q 'splash' "$entry" || sed -i -E "s|^(options .*)$|\\1 $cmdline|" "$entry"
+  done
+elif [[ -f $root/etc/default/grub ]]; then
+  grep -q 'splash' "$root/etc/default/grub" ||
+    sed -i -E "s|^GRUB_CMDLINE_LINUX_DEFAULT=\"(.*)\"|GRUB_CMDLINE_LINUX_DEFAULT=\"\\1 $cmdline\"|" "$root/etc/default/grub"
+  target grub-mkconfig -o /boot/grub/grub.cfg
+else
+  fuze_tr "No systemd-boot or GRUB found: add to the kernel command line yourself: {cmdline}" "cmdline=$cmdline"
+fi
+target mkinitcpio -P
+
+fuze_tr "Fuze OS is installed. Reboot to start it."

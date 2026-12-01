@@ -1,0 +1,15 @@
+# Dev image: log the dev user straight into the session at boot, the greeter after logout.
+# The PAM service of the shipped config: the login keyring opens with the password (ADR 0025).
+[general]
+service = "fuze-greetd"
+
+[terminal]
+vt = 1
+
+[initial_session]
+command = "fuze-login"
+user = "dev"
+
+[default_session]
+command = "fuze-greeter"
+user = "greeter"

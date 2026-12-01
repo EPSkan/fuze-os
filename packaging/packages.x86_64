@@ -1,0 +1,5 @@
+# Packages installed on x86_64 only. Each line says what replaces it on aarch64 in docs/apps.md.
+
+# Vulkan for AMD and Intel GPUs (ADR 0027). aarch64: the VM's VirGL has no Vulkan, nothing to install.
+vulkan-radeon
+vulkan-intel

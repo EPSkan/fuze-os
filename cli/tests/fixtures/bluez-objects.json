@@ -1,0 +1,7 @@
+{"type":"a{oa{sa{sv}}}","data":[{
+"/org/bluez":{"org.freedesktop.DBus.Introspectable":{},"org.bluez.AgentManager1":{},"org.bluez.ProfileManager1":{}},
+"/org/bluez/hci0":{"org.bluez.Adapter1":{"Address":{"type":"s","data":"00:1A:7D:DA:71:13"},"Alias":{"type":"s","data":"fuze"},"Powered":{"type":"b","data":true},"Discoverable":{"type":"b","data":false},"Discovering":{"type":"b","data":false}},"org.bluez.Media1":{}},
+"/org/bluez/hci0/dev_11_22_33_44_55_66":{"org.bluez.Device1":{"Address":{"type":"s","data":"11:22:33:44:55:66"},"Alias":{"type":"s","data":"Speaker"},"Icon":{"type":"s","data":"audio-card"},"Paired":{"type":"b","data":false},"Connected":{"type":"b","data":false},"Adapter":{"type":"o","data":"/org/bluez/hci0"}}},
+"/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF":{"org.bluez.Device1":{"Address":{"type":"s","data":"AA:BB:CC:DD:EE:FF"},"Alias":{"type":"s","data":"Headphones"},"Icon":{"type":"s","data":"audio-headset"},"Paired":{"type":"b","data":true},"Connected":{"type":"b","data":true},"Adapter":{"type":"o","data":"/org/bluez/hci0"}},"org.bluez.MediaControl1":{}},
+"/org/bluez/hci0/dev_01_02_03_04_05_06":{"org.bluez.Device1":{"Address":{"type":"s","data":"01:02:03:04:05:06"},"Alias":{"type":"s","data":"Keyboard"},"Icon":{"type":"s","data":"input-keyboard"},"Paired":{"type":"b","data":true},"Connected":{"type":"b","data":false},"Adapter":{"type":"o","data":"/org/bluez/hci0"}}}
+}]}

@@ -1,0 +1,3 @@
+LABEL=root  /                     ext4  rw,relatime  0 1
+# The repo, shared by the host so changes show up without rebuilding the image.
+fuze      /srv/fuze-os        9p    trans=virtio,version=9p2000.L,msize=262144,nofail,x-systemd.automount  0 0

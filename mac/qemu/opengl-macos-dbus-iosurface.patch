@@ -1,0 +1,589 @@
+diff --git a/hw/display/virtio-gpu-virgl.c b/hw/display/virtio-gpu-virgl.c
+index 9bda57242..abd08bb03 100644
+--- a/hw/display/virtio-gpu-virgl.c
++++ b/hw/display/virtio-gpu-virgl.c
+@@ -20,7 +20,9 @@
+ #include "hw/virtio/virtio-gpu-bswap.h"
+ #include "hw/virtio/virtio-gpu-pixman.h"
+ 
++#ifdef CONFIG_EGL
+ #include "ui/egl-helpers.h"
++#endif
+ 
+ #include <virglrenderer.h>
+ 
+@@ -63,7 +65,7 @@ virtio_gpu_virgl_find_resource(VirtIOGPU *g, uint32_t resource_id)
+     return container_of(res, struct virtio_gpu_virgl_resource, base);
+ }
+ 
+-#if VIRGL_RENDERER_CALLBACKS_VERSION >= 4
++#if VIRGL_RENDERER_CALLBACKS_VERSION >= 4 && defined(CONFIG_EGL)
+ static void *
+ virgl_get_egl_display(G_GNUC_UNUSED void *cookie)
+ {
+@@ -1441,7 +1443,7 @@ static int virtio_gpu_virgl_init(VirtIOGPU *g)
+     uint32_t flags = 0;
+     VirtIOGPUGL *gl = VIRTIO_GPU_GL(g);
+ 
+-#if VIRGL_RENDERER_CALLBACKS_VERSION >= 4
++#if VIRGL_RENDERER_CALLBACKS_VERSION >= 4 && defined(CONFIG_EGL)
+     if (qemu_egl_display) {
+         virtio_gpu_3d_cbs.version = 4;
+         virtio_gpu_3d_cbs.get_egl_display = virgl_get_egl_display;
+@@ -1453,7 +1455,7 @@ static int virtio_gpu_virgl_init(VirtIOGPU *g)
+ #endif
+     }
+ #endif
+-#ifdef VIRGL_RENDERER_D3D11_SHARE_TEXTURE
++#if defined(VIRGL_RENDERER_D3D11_SHARE_TEXTURE) && defined(CONFIG_EGL)
+     if (qemu_egl_angle_d3d) {
+         flags |= VIRGL_RENDERER_D3D11_SHARE_TEXTURE;
+     }
+diff --git a/include/ui/cgl-context.h b/include/ui/cgl-context.h
+new file mode 100644
+index 000000000..de197d9fd
+--- /dev/null
++++ b/include/ui/cgl-context.h
+@@ -0,0 +1,44 @@
++/*
++ * OpenGL on macOS: CGL contexts for virglrenderer, and scanouts copied into
++ * IOSurfaces another process (the display client) shows without a copy.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#ifndef CGL_CONTEXT_H
++#define CGL_CONTEXT_H
++
++#include "ui/console.h"
++#include <epoxy/gl.h>
++#include <IOSurface/IOSurface.h>
++
++bool qemu_cgl_init(Error **errp);
++QEMUGLContext qemu_cgl_create_context(DisplayGLCtx *dgc, QEMUGLParams *params);
++void qemu_cgl_destroy_context(DisplayGLCtx *dgc, QEMUGLContext ctx);
++int qemu_cgl_make_context_current(DisplayGLCtx *dgc, QEMUGLContext ctx);
++/* Make QEMU's own context current, the one that shares every texture. */
++void qemu_cgl_make_main_current(void);
++
++typedef struct QemuCGLShare {
++    IOSurfaceRef surface;
++    GLuint texture;
++    GLuint draw_fbo;
++    GLuint read_fbo;
++    int width;
++    int height;
++} QemuCGLShare;
++
++/*
++ * An IOSurface of this size, made or kept: its global id, which the client
++ * looks up, or 0 on failure. The id changes only when the size does.
++ */
++uint32_t qemu_cgl_share_setup(QemuCGLShare *share, int width, int height);
++/*
++ * Copy the visible part of a texture into the IOSurface, top row first as
++ * the client reads it, and wait for the GPU to finish.
++ */
++void qemu_cgl_share_copy(QemuCGLShare *share, GLuint texture, bool y_0_top,
++                         int x, int y, int width, int height);
++void qemu_cgl_share_destroy(QemuCGLShare *share);
++
++#endif /* CGL_CONTEXT_H */
+diff --git a/meson.build b/meson.build
+index 40e3f4ec4..d809e6e40 100644
+--- a/meson.build
++++ b/meson.build
+@@ -1769,11 +1769,18 @@ if not get_option('coreaudio').auto() or (host_os == 'darwin' and have_system)
+ endif
+ 
+ opengl = not_found
++egl = false
++cgl = not_found
+ if not get_option('opengl').auto() or have_system or have_vhost_user_gpu
+   epoxy = dependency('epoxy', method: 'pkg-config',
+                       required: get_option('opengl'))
+   if cc.has_header('epoxy/egl.h', dependencies: epoxy)
+     opengl = epoxy
++    egl = true
++  elif host_os == 'darwin' and epoxy.found()
++    # macOS has no EGL: contexts come from CGL, and scanouts are shared as IOSurfaces.
++    cgl = dependency('appleframeworks', modules: ['OpenGL', 'IOSurface', 'CoreFoundation'])
++    opengl = declare_dependency(dependencies: [epoxy, cgl])
+   elif get_option('opengl').enabled()
+     error('epoxy/egl.h not found')
+   endif
+@@ -2478,6 +2485,8 @@ if numa.found()
+                                        dependencies: numa))
+ endif
+ config_host_data.set('CONFIG_OPENGL', opengl.found())
++config_host_data.set('CONFIG_EGL', egl)
++config_host_data.set('CONFIG_CGL', cgl.found())
+ config_host_data.set('CONFIG_PLUGIN', get_option('plugins'))
+ config_host_data.set('CONFIG_RBD', rbd.found())
+ config_host_data.set('CONFIG_RDMA', rdma.found())
+diff --git a/ui/cgl-context.c b/ui/cgl-context.c
+new file mode 100644
+index 000000000..cbdf23ed7
+--- /dev/null
++++ b/ui/cgl-context.c
+@@ -0,0 +1,168 @@
++/*
++ * OpenGL on macOS: CGL contexts for virglrenderer, and scanouts copied into
++ * IOSurfaces another process (the display client) shows without a copy.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#include "qemu/osdep.h"
++#include "qapi/error.h"
++#include "system/system.h"
++#include "ui/cgl-context.h"
++
++#include <OpenGL/OpenGL.h>
++#include <OpenGL/CGLIOSurface.h>
++
++static CGLPixelFormatObj cgl_format;
++static CGLContextObj cgl_main;
++
++bool qemu_cgl_init(Error **errp)
++{
++    /* Core 4.1, the newest macOS offers; on the GPU, any GPU. */
++    const CGLPixelFormatAttribute attributes[] = {
++        kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute)kCGLOGLPVersion_GL4_Core,
++        kCGLPFAAccelerated,
++        kCGLPFAAllowOfflineRenderers,
++        0
++    };
++    GLint count;
++
++    if (CGLChoosePixelFormat(attributes, &cgl_format, &count) != kCGLNoError ||
++        !cgl_format) {
++        error_setg(errp, "cgl: no accelerated OpenGL 4.1 pixel format");
++        return false;
++    }
++    if (CGLCreateContext(cgl_format, NULL, &cgl_main) != kCGLNoError) {
++        error_setg(errp, "cgl: cannot create the main context");
++        return false;
++    }
++    CGLSetCurrentContext(cgl_main);
++    display_opengl = 1;
++    return true;
++}
++
++void qemu_cgl_make_main_current(void)
++{
++    CGLSetCurrentContext(cgl_main);
++}
++
++QEMUGLContext qemu_cgl_create_context(DisplayGLCtx *dgc, QEMUGLParams *params)
++{
++    CGLContextObj ctx;
++
++    /* Shared with the main context: QEMU reads the textures guests render. */
++    if (CGLCreateContext(cgl_format, cgl_main, &ctx) != kCGLNoError) {
++        return NULL;
++    }
++    return (QEMUGLContext)ctx;
++}
++
++void qemu_cgl_destroy_context(DisplayGLCtx *dgc, QEMUGLContext ctx)
++{
++    if (CGLGetCurrentContext() == (CGLContextObj)ctx) {
++        CGLSetCurrentContext(cgl_main);
++    }
++    CGLDestroyContext((CGLContextObj)ctx);
++}
++
++int qemu_cgl_make_context_current(DisplayGLCtx *dgc, QEMUGLContext ctx)
++{
++    return CGLSetCurrentContext(ctx ? (CGLContextObj)ctx : cgl_main) == kCGLNoError
++        ? 0 : -1;
++}
++
++void qemu_cgl_share_destroy(QemuCGLShare *share)
++{
++    if (share->surface) {
++        qemu_cgl_make_main_current();
++        glDeleteFramebuffers(1, &share->draw_fbo);
++        glDeleteFramebuffers(1, &share->read_fbo);
++        glDeleteTextures(1, &share->texture);
++        CFRelease(share->surface);
++    }
++    memset(share, 0, sizeof(*share));
++}
++
++uint32_t qemu_cgl_share_setup(QemuCGLShare *share, int width, int height)
++{
++    CFMutableDictionaryRef properties;
++    int bpe = 4, pixel_format = 'BGRA';
++    CFNumberRef number;
++
++    if (share->surface && share->width == width && share->height == height) {
++        return IOSurfaceGetID(share->surface);
++    }
++    qemu_cgl_share_destroy(share);
++    if (width <= 0 || height <= 0) {
++        return 0;
++    }
++
++    properties = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks,
++                                           &kCFTypeDictionaryValueCallBacks);
++    number = CFNumberCreate(NULL, kCFNumberIntType, &width);
++    CFDictionarySetValue(properties, kIOSurfaceWidth, number);
++    CFRelease(number);
++    number = CFNumberCreate(NULL, kCFNumberIntType, &height);
++    CFDictionarySetValue(properties, kIOSurfaceHeight, number);
++    CFRelease(number);
++    number = CFNumberCreate(NULL, kCFNumberIntType, &bpe);
++    CFDictionarySetValue(properties, kIOSurfaceBytesPerElement, number);
++    CFRelease(number);
++    number = CFNumberCreate(NULL, kCFNumberIntType, &pixel_format);
++    CFDictionarySetValue(properties, kIOSurfacePixelFormat, number);
++    CFRelease(number);
++    /* Global: the client finds it by id. The id goes only to that client. */
++    CFDictionarySetValue(properties, CFSTR("IOSurfaceIsGlobal"), kCFBooleanTrue);
++    share->surface = IOSurfaceCreate(properties);
++    CFRelease(properties);
++    if (!share->surface) {
++        return 0;
++    }
++    share->width = width;
++    share->height = height;
++
++    qemu_cgl_make_main_current();
++    glGenTextures(1, &share->texture);
++    glBindTexture(GL_TEXTURE_RECTANGLE, share->texture);
++    if (CGLTexImageIOSurface2D(cgl_main, GL_TEXTURE_RECTANGLE, GL_RGBA, width, height,
++                               GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV,
++                               share->surface, 0) != kCGLNoError) {
++        qemu_cgl_share_destroy(share);
++        return 0;
++    }
++    glGenFramebuffers(1, &share->draw_fbo);
++    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, share->draw_fbo);
++    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++                           GL_TEXTURE_RECTANGLE, share->texture, 0);
++    glGenFramebuffers(1, &share->read_fbo);
++    return IOSurfaceGetID(share->surface);
++}
++
++void qemu_cgl_share_copy(QemuCGLShare *share, GLuint texture, bool y_0_top,
++                         int x, int y, int width, int height)
++{
++    if (!share->surface) {
++        return;
++    }
++    qemu_cgl_make_main_current();
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, share->read_fbo);
++    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++                           GL_TEXTURE_2D, texture, 0);
++    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, share->draw_fbo);
++    /*
++     * The client shows the IOSurface's first row in memory at the top, and
++     * that row is row 0 of its texture: a picture whose row 0 is its top
++     * (y_0_top) goes in flipped, as GL draws row 0 at the bottom.
++     */
++    if (!y_0_top) {
++        glBlitFramebuffer(x, y, x + width, y + height,
++                          0, 0, share->width, share->height,
++                          GL_COLOR_BUFFER_BIT, GL_NEAREST);
++    } else {
++        glBlitFramebuffer(x, y + height, x + width, y,
++                          0, 0, share->width, share->height,
++                          GL_COLOR_BUFFER_BIT, GL_NEAREST);
++    }
++    /* The client may read the surface as soon as it hears of the update. */
++    glFinish();
++}
+diff --git a/ui/dbus-listener.c b/ui/dbus-listener.c
+index 2e2f6ba41..bca43f262 100644
+--- a/ui/dbus-listener.c
++++ b/ui/dbus-listener.c
+@@ -37,8 +37,13 @@
+ 
+ #ifdef CONFIG_OPENGL
+ #include "ui/shader.h"
++#ifdef CONFIG_EGL
+ #include "ui/egl-helpers.h"
+ #include "ui/egl-context.h"
++#endif
++#ifdef CONFIG_CGL
++#include "ui/cgl-context.h"
++#endif
+ #include "ui/qemu-pixman.h"
+ #endif
+ #include "trace.h"
+@@ -50,8 +55,20 @@ enum share_kind {
+     SHARE_KIND_NONE,
+     SHARE_KIND_MAPPED,
+     SHARE_KIND_D3DTEX,
++    SHARE_KIND_IOSURFACE,
+ };
+ 
++#ifdef CONFIG_CGL
++/*
++ * macOS: GL scanouts reach the client as an IOSurface (by global id), which it
++ * shows without a copy. Implemented by the client on the listener object:
++ *   ScanoutIOSurface(u id, u width, u height): the surface now showing.
++ *   UpdateIOSurface(i x, i y, i width, i height): it changed there; QEMU
++ *     waits for the answer before drawing the next picture into it.
++ */
++#define DBUS_LISTENER_IOSURFACE "org.qemu.Display1.Listener.MacOS.IOSurface"
++#endif
++
+ struct _DBusDisplayListener {
+     GObject parent;
+ 
+@@ -87,6 +104,14 @@ struct _DBusDisplayListener {
+     QemuDBusDisplay1ListenerUnixMap *map_proxy;
+     QemuDBusDisplay1ListenerUnixScanoutDMABUF2 *scanout_dmabuf_v2_proxy;
+ #endif
++#ifdef CONFIG_CGL
++    bool can_share_iosurface;
++    QemuCGLShare share;
++    uint32_t share_id;
++    GLuint share_texture;
++    bool share_y_0_top;
++    uint32_t share_x, share_y, share_width, share_height;
++#endif
+ 
+     guint dbus_filter;
+     guint32 display_serial_to_discard;
+@@ -246,16 +271,49 @@ static void dbus_update_gl_cb(GObject *source_object,
+ }
+ #endif
+ 
++#ifdef CONFIG_CGL
++static void dbus_update_iosurface_cb(GObject *source_object,
++                                     GAsyncResult *res,
++                                     gpointer user_data)
++{
++    g_autoptr(GError) gerr = NULL;
++    g_autoptr(GVariant) reply = NULL;
++    DBusDisplayListener *ddl = user_data;
++
++    reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source_object),
++                                          res, &gerr);
++    if (!reply) {
++        error_report("Failed to call UpdateIOSurface: %s", gerr->message);
++    }
++    qemu_console_hw_gl_block(ddl->dcl.con, false);
++    g_object_unref(ddl);
++}
++#endif
++
+ static void dbus_call_update_gl(DisplayChangeListener *dcl,
+                                 int x, int y, int w, int h)
+ {
+-#if defined(CONFIG_GBM) || defined(WIN32)
++#if defined(CONFIG_GBM) || defined(WIN32) || defined(CONFIG_CGL)
+     DBusDisplayListener *ddl = container_of(dcl, DBusDisplayListener, dcl);
+ #endif
+ 
+     trace_dbus_update_gl(x, y, w, h);
+ 
+     glFlush();
++#ifdef CONFIG_CGL
++    if (ddl->ds_share == SHARE_KIND_IOSURFACE) {
++        qemu_cgl_share_copy(&ddl->share, ddl->share_texture, ddl->share_y_0_top,
++                            ddl->share_x, ddl->share_y,
++                            ddl->share_width, ddl->share_height);
++        qemu_console_hw_gl_block(ddl->dcl.con, true);
++        g_dbus_connection_call(ddl->conn, NULL, "/org/qemu/Display1/Listener",
++                               DBUS_LISTENER_IOSURFACE, "UpdateIOSurface",
++                               g_variant_new("(iiii)", x, y, w, h), NULL,
++                               G_DBUS_CALL_FLAGS_NONE, DBUS_DEFAULT_TIMEOUT,
++                               NULL, dbus_update_iosurface_cb,
++                               g_object_ref(ddl));
++    }
++#endif
+ #ifdef CONFIG_GBM
+     qemu_console_hw_gl_block(ddl->dcl.con, true);
+     qemu_dbus_display1_listener_call_update_dmabuf(ddl->proxy,
+@@ -611,6 +669,35 @@ static void dbus_scanout_texture(DisplayChangeListener *dcl,
+     qemu_dmabuf_close(dmabuf);
+ #endif
+ 
++#ifdef CONFIG_CGL
++    DBusDisplayListener *ddl = container_of(dcl, DBusDisplayListener, dcl);
++    uint32_t id;
++
++    if (!ddl->can_share_iosurface) {
++        return;
++    }
++    id = qemu_cgl_share_setup(&ddl->share, w, h);
++    if (!id) {
++        error_report("%s: no IOSurface for a %ux%u scanout", __func__, w, h);
++        return;
++    }
++    ddl->share_texture = tex_id;
++    ddl->share_y_0_top = backing_y_0_top;
++    ddl->share_x = x;
++    ddl->share_y = y;
++    ddl->share_width = w;
++    ddl->share_height = h;
++    ddl->ds_share = SHARE_KIND_IOSURFACE;
++    if (id != ddl->share_id) {
++        ddl->share_id = id;
++        ddl_discard_display_messages(ddl);
++        g_dbus_connection_call(ddl->conn, NULL, "/org/qemu/Display1/Listener",
++                               DBUS_LISTENER_IOSURFACE, "ScanoutIOSurface",
++                               g_variant_new("(uuu)", id, w, h), NULL,
++                               G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
++    }
++#endif
++
+ #ifdef WIN32
+     DBusDisplayListener *ddl = container_of(dcl, DBusDisplayListener, dcl);
+ 
+@@ -971,6 +1058,9 @@ dbus_display_listener_dispose(GObject *object)
+ #else /* !WIN32 */
+     g_clear_object(&ddl->scanout_dmabuf_v2_proxy);
+ #endif
++#ifdef CONFIG_CGL
++    qemu_cgl_share_destroy(&ddl->share);
++#endif
+ #ifdef CONFIG_PIXMAN
+     pixman_region32_fini(&ddl->gl_damage);
+ #endif
+@@ -1272,6 +1362,10 @@ dbus_display_listener_new(const char *bus_name,
+     trace_dbus_can_share_map(ddl->can_share_map);
+     dbus_display_listener_setup_d3d11(ddl);
+     dbus_display_listener_setup_scanout_dmabuf_v2(ddl);
++#ifdef CONFIG_CGL
++    ddl->can_share_iosurface =
++        dbus_display_listener_implements(ddl, DBUS_LISTENER_IOSURFACE);
++#endif
+ 
+     con = qemu_console_lookup_by_index(dbus_display_console_get_index(console));
+     assert(con);
+diff --git a/ui/dbus.c b/ui/dbus.c
+index 7be0f8e26..907442f8c 100644
+--- a/ui/dbus.c
++++ b/ui/dbus.c
+@@ -31,10 +31,13 @@
+ #include "qapi-types-char.h"
+ #include "system/system.h"
+ #include "ui/dbus-module.h"
+-#ifdef CONFIG_OPENGL
++#ifdef CONFIG_EGL
+ #include "ui/egl-helpers.h"
+ #include "ui/egl-context.h"
+ #endif
++#ifdef CONFIG_CGL
++#include "ui/cgl-context.h"
++#endif
+ #include "qemu/audio.h"
+ #include "audio/audio_int.h" /* FIXME: use QOM dynamic cast instead of drv->name */
+ #include "qapi/error.h"
+@@ -48,7 +51,11 @@ static DBusDisplay *dbus_display;
+ static QEMUGLContext dbus_create_context(DisplayGLCtx *dgc,
+                                          QEMUGLParams *params)
+ {
++#ifdef CONFIG_CGL
++    return qemu_cgl_create_context(dgc, params);
++#else
+     return qemu_egl_create_context(dgc, params, qemu_egl_rn_ctx);
++#endif
+ }
+ 
+ static bool
+@@ -63,12 +70,20 @@ dbus_is_compatible_dcl(DisplayGLCtx *dgc,
+ static void
+ dbus_create_texture(DisplayGLCtx *ctx, DisplaySurface *surface)
+ {
++#ifdef CONFIG_CGL
++    /* CGL contexts are current per thread: the main loop's may be none. */
++    qemu_cgl_make_main_current();
++#endif
+     surface_gl_create_texture(ctx->gls, surface);
+ }
+ 
+ static void
+ dbus_destroy_texture(DisplayGLCtx *ctx, DisplaySurface *surface)
+ {
++#ifdef CONFIG_CGL
++    /* CGL contexts are current per thread: the main loop's may be none. */
++    qemu_cgl_make_main_current();
++#endif
+     surface_gl_destroy_texture(ctx->gls, surface);
+ }
+ 
+@@ -76,14 +91,23 @@ static void
+ dbus_update_texture(DisplayGLCtx *ctx, DisplaySurface *surface,
+                     int x, int y, int w, int h)
+ {
++#ifdef CONFIG_CGL
++    /* CGL contexts are current per thread: the main loop's may be none. */
++    qemu_cgl_make_main_current();
++#endif
+     surface_gl_update_texture(ctx->gls, surface, x, y, w, h);
+ }
+ 
+ static const DisplayGLCtxOps dbus_gl_ops = {
+     .dpy_gl_ctx_is_compatible_dcl = dbus_is_compatible_dcl,
+     .dpy_gl_ctx_create       = dbus_create_context,
++#ifdef CONFIG_CGL
++    .dpy_gl_ctx_destroy      = qemu_cgl_destroy_context,
++    .dpy_gl_ctx_make_current = qemu_cgl_make_context_current,
++#else
+     .dpy_gl_ctx_destroy      = qemu_egl_destroy_context,
+     .dpy_gl_ctx_make_current = qemu_egl_make_context_current,
++#endif
+     .dpy_gl_ctx_create_texture = dbus_create_texture,
+     .dpy_gl_ctx_destroy_texture = dbus_destroy_texture,
+     .dpy_gl_ctx_update_texture = dbus_update_texture,
+@@ -629,7 +653,9 @@ early_dbus_init(DisplayOptions *opts)
+     DisplayGLMode mode = opts->has_gl ? opts->gl : DISPLAY_GL_MODE_OFF;
+ 
+     if (mode != DISPLAY_GL_MODE_OFF) {
+-#ifdef CONFIG_OPENGL
++#if defined(CONFIG_CGL)
++        qemu_cgl_init(&error_fatal);
++#elif defined(CONFIG_OPENGL)
+         egl_init(opts->u.dbus.rendernode, mode, &error_fatal);
+ #else
+         error_report("dbus: GL rendering is not supported");
+diff --git a/ui/meson.build b/ui/meson.build
+index d345f6c70..31c8352b0 100644
+--- a/ui/meson.build
++++ b/ui/meson.build
+@@ -102,12 +102,16 @@ system_ss.add(opengl)
+ if opengl.found()
+   opengl_ss = ss.source_set()
+   opengl_ss.add(gbm, pixman)
+-  opengl_ss.add(when: [opengl],
+-               if_true: files('shader.c', 'console-gl.c', 'egl-helpers.c', 'egl-context.c'))
++  opengl_ss.add(when: [opengl], if_true: files('shader.c', 'console-gl.c'))
++  if egl
++    opengl_ss.add(when: [opengl], if_true: files('egl-helpers.c', 'egl-context.c'))
++  else
++    opengl_ss.add(when: [opengl], if_true: files('cgl-context.c'))
++  endif
+   ui_modules += {'opengl' : opengl_ss}
+ endif
+ 
+-if opengl.found()
++if egl
+   egl_headless_ss = ss.source_set()
+   egl_headless_ss.add(when: [opengl, pixman],
+                       if_true: [files('egl-headless.c'), gbm])
+diff --git a/ui/shader.c b/ui/shader.c
+index 76ee4c327..f0e9e78e7 100644
+--- a/ui/shader.c
++++ b/ui/shader.c
+@@ -88,6 +88,14 @@ static GLuint qemu_gl_create_compile_shader(GLenum type, const GLchar *src)
+     char *errmsg;
+ 
+     shader = glCreateShader(type);
++#ifdef CONFIG_CGL
++    /* macOS OpenGL is desktop GL 4.1: same shaders, desktop version line. */
++    g_autofree char *desktop = NULL;
++    if (g_str_has_prefix(src, "#version 300 es")) {
++        desktop = g_strconcat("#version 410 core", src + strlen("#version 300 es"), NULL);
++        src = desktop;
++    }
++#endif
+     glShaderSource(shader, 1, &src, 0);
+     glCompileShader(shader);
+ 

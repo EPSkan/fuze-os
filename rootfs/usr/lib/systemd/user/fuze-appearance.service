@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply Fuze OS appearance (mode, colors, fonts, cursor, icons) to GTK and Qt apps
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/fuze appearance
+
+[Install]
+WantedBy=graphical-session.target

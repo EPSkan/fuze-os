@@ -1,0 +1,11 @@
+# The live system of the ISO. tools/iso adds packaging/packages.installer.
+base
+linux
+linux-firmware
+mkinitcpio
+mkinitcpio-archiso
+btrfs-progs
+cryptsetup
+dosfstools
+# The installer itself (fuze install tui) and the fuze-hw-* checks it runs.
+fuze

@@ -1,0 +1,74 @@
+# Third-party app drawings and folders, shipped separately from Fuze's code (ADR 0017).
+
+pkgname=fuze-app-icons
+_upstream=MacTahoe-icon-theme
+_commit=839848b9a8a38a92a6936e30c4abe35cc6f2546d
+pkgver=2026.10.07
+pkgrel=7
+pkgdesc='MacTahoe app and folder icons for Fuze OS'
+arch=(any)
+url="https://github.com/vinceliuice/$_upstream"
+license=(GPL-3.0-or-later)
+makedepends=(nodejs)
+source=("$url/archive/$_commit.tar.gz")
+sha256sums=('00cb36a3883e40687ade9f57a0c1dd3e14fda84b73efc69aa86e2be67f32ab0a')
+
+package() {
+  local src=$srcdir/$_upstream-$_commit dest=$pkgdir/usr/share/fuze/app-icons
+  local theme color suffix variant red
+  install -d "$dest"
+  cp -a --no-preserve=ownership "$src"/src/apps/scalable/. "$src"/links/apps/scalable/. "$dest/"
+  install -m644 "$src/src/places/scalable/user-trash.svg" "$dest/"
+  ln -s spotify.svg "$dest/spotify-launcher.svg"
+  # Files and Settings in Fuze's drawings, filtered below like the others (ADR 0065).
+  node "$startdir/own.js" "$startdir/../../themes/fuze/theme.toml" "$startdir/../../rootfs/usr/share/fuze/brand" "$dest"
+  find "$dest" -xtype l -delete
+  # The names there are, for the shell to pick one without trying files that are not there.
+  find "$dest" -name '*.svg' -printf '%f\n' | sed 's/\.svg$//' | sort >"$dest/names"
+  # appearance.app_icons = "mono" and "fuze": the same drawings, filtered once here, in gray and in
+  # the theme's brand red (ADR 0064).
+  red=$(sed -n '/^\[brand\]/,/^\[/s/^red = "\(#[0-9a-fA-F]\{6\}\)"$/\1/p' "$startdir/../../themes/fuze/theme.toml")
+  cp -a "$dest" "$dest-mono"
+  node "$startdir/mono.js" "$dest-mono"
+  cp -a "$dest" "$dest-fuze"
+  node "$startdir/mono.js" "$dest-fuze" "$red"
+  install -Dm644 "$src/COPYING" "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+  install -Dm644 "$src/AUTHORS" "$pkgdir/usr/share/licenses/$pkgname/AUTHORS"
+  for color in grey blue purple red orange yellow green; do
+    suffix=-$color
+    [[ $color == grey ]] && suffix=""
+    theme=$pkgdir/usr/share/icons/FuzeApps$suffix
+    install -d "$theme/scalable/places"
+    cp -a --no-preserve=ownership "$src"/colors/color-$color/*.svg "$src"/links/places/scalable/. "$theme/scalable/places/"
+    find "$theme/scalable/places" -xtype l -delete
+    ln -s ../../../fuze/app-icons "$theme/scalable/apps"
+    for variant in mono fuze; do
+      install -d "$theme-$variant/scalable"
+      ln -s "../../FuzeApps$suffix/scalable/places" "$theme-$variant/scalable/places"
+      ln -s "../../../fuze/app-icons-$variant" "$theme-$variant/scalable/apps"
+    done
+    for variant in "" -mono -fuze; do
+      cat >"$theme$variant/index.theme" <<THEME
+[Icon Theme]
+Name=FuzeApps$suffix$variant
+Comment=MacTahoe apps and folders
+Inherits=Fuze,Adwaita,hicolor
+Directories=scalable/apps,scalable/places
+
+[scalable/apps]
+Context=Applications
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+
+[scalable/places]
+Context=Places
+Size=64
+MinSize=8
+MaxSize=512
+Type=Scalable
+THEME
+    done
+  done
+}

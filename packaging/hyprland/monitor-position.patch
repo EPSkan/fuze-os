@@ -1,0 +1,12 @@
+diff --git a/src/output/Monitor.cpp b/src/output/Monitor.cpp
+--- a/src/output/Monitor.cpp
++++ b/src/output/Monitor.cpp
+@@ -1735,6 +1735,8 @@ void CMonitor::moveTo(const Vector2D& pos) {
+ 
+         w->layoutTarget()->setPositionGlobal(w->layoutTarget()->position().translate(DELTA));
+     }
++
++    g_pHyprRenderer->arrangeLayersForMonitor(m_id);
+ }
+ 
+ Vector2D CMonitor::middle() const {

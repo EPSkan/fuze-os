@@ -1,0 +1,55 @@
+# Letters and digits name the physical key as printed on a US keyboard, so a shortcut
+# stays in the same place on every layout: W A S D are Z Q S D on an AZERTY keyboard.
+# Other keys use their XKB name (BackSpace, Return, Space, Tab, Escape…).
+
+focus_up = "SUPER + W"
+focus_left = "SUPER + A"
+focus_down = "SUPER + S"
+focus_right = "SUPER + D"
+
+move_up = "SUPER + SHIFT + W"
+move_left = "SUPER + SHIFT + A"
+move_down = "SUPER + SHIFT + S"
+move_right = "SUPER + SHIFT + D"
+
+# The window in focus grows or shrinks by resize_step pixels, repeating while held.
+wider = "SUPER + ALT + D"
+narrower = "SUPER + ALT + A"
+taller = "SUPER + ALT + S"
+shorter = "SUPER + ALT + W"
+resize_step = 40
+
+close = "SUPER + BackSpace"
+fullscreen = "SUPER + F"
+# On a scratchpad window, the same shortcut detaches it into the tiling, or sends it back.
+float = "SUPER + SHIFT + Space"
+split = "SUPER + SHIFT + V"
+# A floating window: on every workspace, or in the middle of the screen.
+pin = "SUPER + P"
+center = "SUPER + C"
+cycle = "ALT + Tab"
+
+workspace_next = "SUPER + CTRL + D"
+workspace_previous = "SUPER + CTRL + A"
+
+# Tabs: windows stacked in one place, a bar of tabs on top.
+tabs = "SUPER + G"
+tab_next = "SUPER + CTRL + Tab"
+tab_previous = "SUPER + CTRL + SHIFT + Tab"
+
+terminal = "SUPER + Space"
+launcher = "SUPER + Return"
+lock = "SUPER + L"
+files = "SUPER + E"
+
+screenshot_area = "SUPER + SHIFT + C"
+screenshot_window = "ALT + Print"
+screenshot_screen = "Print"
+
+# Q on a US keyboard is the key printed A on an AZERTY one. On a pad, focus_left and focus_right
+# show the previous and next pad, move_* send it to the screen that way.
+pad_toggle = "SUPER + Q"
+
+# Main modifier: with 1 to 9 it switches workspace, with SHIFT and 1 to 9 it moves the window there,
+# with a mouse button it drags (left) or resizes (right) the window under the pointer.
+modifier = "SUPER"

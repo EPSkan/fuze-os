@@ -1,0 +1,23 @@
+#!/bin/bash
+# Nothing reaches GitHub without the whole suite passing and the structural rules holding over
+# every commit pushed: there is no hosted CI to catch a commit made with --no-verify (ADR 0022).
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+while read -r _ local_sha _ remote_sha; do
+  [[ $local_sha == "$zero" ]] && continue
+  if [[ $remote_sha == "$zero" ]] || ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    # A new remote has no main yet, a rewritten history shares none of it: the rules hold from the commit that set them, older history predates them.
+    base=$(git merge-base origin/main "$local_sha" 2>/dev/null) ||
+      base=$(git log --format=%H --diff-filter=A -- .githooks/commit-msg | tail -n 1)
+  else
+    base=$remote_sha
+  fi
+  for commit in $(git rev-list "$base..$local_sha"); do
+    git log -1 --format=%B "$commit" >"${TMPDIR:-/tmp}/fuze-push-message"
+    "$root/.githooks/commit-msg" "${TMPDIR:-/tmp}/fuze-push-message"
+  done
+  FUZE_BASE=$base "$root/test/lint.d/decisions.sh"
+done
+exec "$root/test/all"

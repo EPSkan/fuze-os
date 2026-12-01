@@ -1,0 +1,5 @@
+#!/bin/bash
+# summary: Exit 0 in a virtual machine, 1 on a real computer.
+set -euo pipefail
+
+exec systemd-detect-virt --quiet --vm

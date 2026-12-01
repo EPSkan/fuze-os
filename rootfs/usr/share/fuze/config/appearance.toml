@@ -1,0 +1,33 @@
+# Active theme: a folder name under themes/.
+theme = "fuze"
+# "dark" or "light", for the shell and for every app.
+mode = "dark"
+# Controls, selections and folder icons: Fuze's red; slate keeps the neutral desktop.
+accent = "fuze"
+# App icons in Fuze's red ("fuze"), in their own colors ("color") or gray ("mono"): filtered when
+# the icon package is built (ADR 0064).
+app_icons = "fuze"
+# App windows (Settings, Files, the terminal) let the desktop show through, blurred; text stays
+# solid. How much: theme.translucency. Off by default: the veil reads oddly beside the opaque
+# sidebars and cards of the same window.
+translucent = false
+# Behind the windows: a picture or a looping video from the wallpaper library (`fuze wallpaper`),
+# or one of Fuze's own by its folder name in $FUZE_PATH/wallpapers, light or dark with the mode.
+# With wallpaper_per_mode, wallpaper_dark shows in dark mode.
+wallpaper = "3-le-pc"
+wallpaper_per_mode = false
+wallpaper_dark = "3-le-pc"
+# With wallpaper_per_screen, a screen listed in wallpaper_screens shows its own: [[wallpaper_screens]]
+# output = its key in `fuze displays list`, wallpaper and wallpaper_dark as above. A screen not
+# listed, or left empty, shows the ones above.
+wallpaper_per_screen = false
+wallpaper_screens = []
+# How it covers the screen: "fill" (all of it, edges cropped), "fit" (the whole picture, bands at
+# the sides) or "center" (as it is). The lock screen too.
+wallpaper_fit = "fill"
+# Light and dark on their own: "off", "sun" (light from sunrise to sunset, where the time zone
+# is) or "times" (light from light_from to dark_from). A mode picked by hand holds until the
+# next switch. `fuze appearance schedule` applies it, every minute (fuze-mode.timer).
+mode_auto = "off"
+light_from = "07:00"
+dark_from = "19:00"

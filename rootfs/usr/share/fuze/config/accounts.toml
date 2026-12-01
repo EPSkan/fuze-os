@@ -1,0 +1,5 @@
+google_client_id = "691589397398-bahltu3ctomr5ge5buts39l08k8746k6.apps.googleusercontent.com"
+# The Azure app registration of Fuze OS (a public client, redirect http://127.0.0.1/oauth2/callback).
+# Empty until it exists: Microsoft accounts then refuse to connect.
+microsoft_client_id = ""
+accounts = []

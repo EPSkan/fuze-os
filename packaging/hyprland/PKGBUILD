@@ -1,0 +1,61 @@
+pkgbase=hyprland
+pkgname=(fuze-hyprland fuze-hyprbars)
+pkgver=0.56.2
+pkgrel=13
+pkgdesc='Hyprland with native Fuze window controls'
+arch=(aarch64 x86_64)
+url='https://github.com/hyprwm/Hyprland'
+license=(BSD-3-Clause)
+depends=(aquamarine cairo glib2 glslang hyprcursor hyprgraphics hyprland-guiutils
+         hyprlang hyprutils hyprwire lcms2 libdrm libglvnd libinput libx11 libxcb
+         libxcomposite libxcursor libxfixes libxkbcommon libxrender lua mesa muparser
+         pango pixman re2 tomlplusplus util-linux-libs wayland wayland-protocols
+         xcb-proto xcb-util xcb-util-errors xcb-util-image xcb-util-keysyms
+         xcb-util-renderutil xcb-util-wm xorg-xwayland
+         libaquamarine.so libhyprcursor.so libhyprgraphics.so libhyprlang.so libhyprutils.so libhyprwire.so)
+makedepends=(cmake git ninja python hyprwayland-scanner vulkan-headers)
+provides=("hyprland=$pkgver" wayland-compositor)
+conflicts=(hyprland)
+replaces=(hyprland)
+options=(!debug)
+source=('Hyprland::git+https://github.com/hyprwm/Hyprland.git#commit=efb50993780079460b0cbed1363e2166a2de1d9f'
+        'plugins::git+https://github.com/hyprwm/hyprland-plugins.git#commit=7644cecdb947060682891a0db2a0cdc5c0b9e704'
+        mouse-controls.patch titlebar-decoration.patch dock-animation.patch monitor-position.patch
+        center-position.patch)
+sha256sums=('SKIP' 'SKIP' '4af9665be038209ef9f91558f9eada1d926e266764885d5f67076df3aa19aa9f' 'c4395c0d61205ecf2de863abb117731505f22ffc070efee89f49c8693c1b7aee'
+            'a0f32e122c8e04f0d8c3514fb44ae809150ee3200b02d57dd0f8042e36e7b20d'
+            'aee52800e81b6083124f7546072828beb72c6af1458d673fffa04e728eaf2414'
+            'ac21107a43a62b2ab6d25f4744600bf1d6afd8f719e06c64d7d45c7a4925aa72')
+
+prepare() {
+  git -C Hyprland submodule update --init --recursive
+  patch -d Hyprland -p1 < "$srcdir/mouse-controls.patch"
+  patch -d Hyprland -p1 < "$srcdir/dock-animation.patch"
+  patch -d plugins -p1 < "$srcdir/titlebar-decoration.patch"
+  patch -d Hyprland -p1 < "$srcdir/monitor-position.patch"
+  patch -d Hyprland -p1 < "$srcdir/center-position.patch"
+}
+
+build() {
+  cmake -S Hyprland -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build -j6
+  DESTDIR="$srcdir/headers" cmake --install build
+  local include="$srcdir/headers/usr/include"
+  make -C plugins/hyprbars -j6 \
+    INCLUDES="-I$include -I$include/hyprland/protocols -I$include/hyprland -I$include/hyprland/src $(pkg-config --cflags pixman-1 libdrm aquamarine hyprcursor hyprgraphics hyprlang hyprutils libinput libudev wayland-server xkbcommon cairo xcb xcb-render xcb-xfixes xcb-icccm xcb-composite xcb-res xcb-errors)"
+}
+
+package_fuze-hyprland() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 Hyprland/LICENSE "$pkgdir/usr/share/licenses/fuze-hyprland/LICENSE"
+}
+
+package_fuze-hyprbars() {
+  pkgdesc='Window title bars for Fuze OS'
+  depends=("fuze-hyprland=$pkgver-$pkgrel")
+  provides=()
+  conflicts=()
+  replaces=()
+  install -Dm755 plugins/hyprbars/hyprbars.so "$pkgdir/usr/share/fuze/hypr/hyprbars.so"
+  install -Dm644 plugins/LICENSE "$pkgdir/usr/share/licenses/fuze-hyprbars/LICENSE"
+}

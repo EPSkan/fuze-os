@@ -1,0 +1,27 @@
+# The dock opens, switches and restores windows with the pointer.
+enabled = true
+# Screen edge it sits on: "bottom", "left" or "right".
+position = "bottom"
+# Window transitions toward their icon: "genie", "scale" or "none".
+minimize_effect = "none"
+# Screens it shows on: "all", "focused" (the one in use, it follows the focus), "main", or
+# "chosen" (those listed in `outputs`).
+screens = "all"
+# Screens for "chosen": their description (`fuze displays list`, key), or their connector when
+# several share one.
+outputs = []
+# Hidden until the pointer touches the screen edge, so windows keep the whole screen.
+autohide = false
+# Icon size, in pixels.
+icon_size = 48
+# How much an icon grows under the pointer: 1 for not at all, 2 for twice its size.
+magnification = 1.6
+# Open apps that are not kept in the dock show too, after a separator, in the order they were
+# opened: a new one joins on the right.
+show_running = true
+# The trash, at the end: a click opens it, a right click empties it.
+show_trash = true
+# A black band behind the icons. Off, the icons float over the windows.
+background = false
+# Apps kept in the dock, in order: desktop entry ids (`fuze apps` lists them).
+pinned = ["org.gnome.Nautilus", "com.mitchellh.ghostty", "be.fuze.Settings", "be.fuze.Channel"]

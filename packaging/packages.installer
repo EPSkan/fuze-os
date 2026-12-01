@@ -1,0 +1,5 @@
+# Live installer only; these tools are not installed on the target system.
+arch-install-scripts
+kbd
+xkeyboard-config
+ttf-liberation

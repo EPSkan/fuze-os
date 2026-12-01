@@ -1,0 +1,29 @@
+[keyboard]
+# Empty means the layout chosen at install, read from /etc/vconsole.conf.
+layout = ""
+variant = ""
+options = ""
+repeat_rate = 35
+repeat_delay = 300
+# Num Lock on when the session starts.
+numlock = false
+
+[pointer]
+natural_scroll = false
+# Speed, -1 (slowest) to 1 (fastest).
+speed = 0.0
+# "adaptive": faster moves go further; "flat": the pointer follows the hand exactly.
+acceleration = "adaptive"
+left_handed = false
+# Multiplies how far the wheel scrolls.
+scroll_speed = 1.0
+
+[touchpad]
+natural_scroll = true
+tap_to_click = true
+disable_while_typing = true
+# Right click: "fingers" (two fingers press) or "areas" (the bottom right corner).
+right_click = "fingers"
+scroll_speed = 1.0
+# Fingers that swipe between workspaces, sideways: 3, 4, or 0 for none.
+workspace_swipe = 3

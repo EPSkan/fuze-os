@@ -1,0 +1,11 @@
+[Unit]
+Description=Switch Fuze OS between light and dark on schedule, every minute
+PartOf=graphical-session.target
+
+[Timer]
+OnCalendar=minutely
+OnStartupSec=5
+AccuracySec=10s
+
+[Install]
+WantedBy=graphical-session.target

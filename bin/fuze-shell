@@ -1,0 +1,6 @@
+#!/bin/bash
+# summary: Run the desktop shell, or talk to the running one: `fuze-shell ipc call launcher toggle`.
+set -euo pipefail
+
+: "${FUZE_PATH:?is set by /usr/lib/environment.d/50-fuze.conf}"
+exec qs -p "$FUZE_PATH/shell" "$@"

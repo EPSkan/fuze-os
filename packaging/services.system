@@ -1,0 +1,12 @@
+# System services enabled on every install, by the installer and the dev image.
+# Audio (PipeWire, WirePlumber) is socket-activated per user and needs no entry here.
+
+greetd
+NetworkManager
+bluetooth
+fuze-bluetooth-reconnect
+power-profiles-daemon
+# Kills the app that exhausts memory before the machine freezes (app.slice, ADR 0024)
+systemd-oomd
+# Drops the oldest update snapshots (install/snapper.sh)
+snapper-cleanup.timer

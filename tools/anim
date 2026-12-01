@@ -1,0 +1,182 @@
+#!/bin/bash
+# summary: Film the bar's animations in the dev VM, slowed down at the source, and serve them to watch frame by frame: tools/anim record|serve.
+set -euo pipefail
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/../test/vm.d/lib.sh"
+out=$ROOT/build/anim
+# The shell runs every animation this many times slower (theme.animation.pace): the recording
+# holds that many more frames of each one, and the player plays it back at the real pace.
+pace=${FUZE_ANIM_PACE:-4}
+port=${FUZE_ANIM_PORT:-4730}
+y=29
+
+# Milliseconds of the designed pace, slowed like the animations.
+wait_ms() { sleep "$(bc <<<"scale=3; $1 * $pace / 1000")"; }
+
+path() { "$ROOT/tools/vm" path "$@"; }
+click() { "$ROOT/tools/vm" click "$@"; }
+away() { path "$(( width / 2 )) $(( height / 2 )) 0"; }
+ipc() { vm "fuze-shell ipc call $*" >/dev/null; }
+
+# Places on the bar, from the screen's edges and centre (one screen, at 0,0).
+place() {
+  case $1 in
+    drop1) echo 29 ;;
+    drop2) echo 55 ;;
+    drop3) echo 83 ;;
+    field) echo $(( width / 2 - 87 )) ;;
+    status1) echo $(( width - 225 )) ;;
+    status2) echo $(( width - 199 )) ;;
+    clock) echo $(( width - 82 )) ;;
+  esac
+}
+# A stop on the bar for path, the pause after it given in designed-pace milliseconds.
+at() { echo "$(place "$1") $y $(bc <<<"$2 * $pace / 1")"; }
+
+# Scenarios: a short id to name it by, its name, the part of the screen filmed, a title. The name
+# is also the function that plays it.
+scenarios=(
+  "B1|drops-hover|left|Bureaux : survol d'une goutte, puis sortie"
+  "B2|drops-sweep|left|Bureaux : passage rapide d'une goutte à l'autre"
+  "B3|drops-switch|left|Bureaux : Super+2, puis Super+1"
+  "B4|drops-quick|left|Bureaux : survol interrompu avant la fin"
+  "I1|field-hover|centre|Île : survol du champ, puis sortie"
+  "I2|field-quick|centre|Île : survol du champ interrompu"
+  "I3|launcher|centre|Île : Spotlight, une recherche, puis Échap"
+  "I4|launcher-interrupt|centre|Île : Spotlight rouvert pendant sa fermeture"
+  "I5|notification|centre|Île : une notification arrive, puis s'en va"
+  "I6|notifications-burst|centre|Île : trois notifications coup sur coup"
+  "I7|center|centre|Île : historique des notifications, ouvert puis fermé"
+  "I8|polkit|centre|Île : demande de mot de passe, puis Échap"
+  "I9|osd|centre|Île : volume changé deux fois"
+  "D1|status-hover|right|Droite : les icônes réagissent au survol sans ouvrir de menu"
+  "D2|status-quick|right|Droite : clics rapides interrompant l’ouverture du menu"
+  "D3|status-card|right|Droite : carte d'une bulle, puis de l'autre, puis fermée"
+  "D4|clock|right|Droite : clic sur l'horloge, puis ailleurs"
+)
+
+drops-hover() { path "$(at drop2 1500)"; away; wait_ms 1500; }
+drops-sweep() { path "$(at drop1 120)" "$(at drop2 120)" "$(at drop3 600)" "$(at drop2 120)" "$(at drop1 600)"; away; wait_ms 1500; }
+drops-switch() { key meta_l 2; wait_ms 1500; key meta_l 1; wait_ms 1500; }
+drops-quick() { path "$(at drop2 80)"; away; wait_ms 1500; }
+field-hover() { path "$(at field 1500)"; away; wait_ms 1500; }
+field-quick() { path "$(at field 80)"; away; wait_ms 1500; }
+launcher() { path "$(at field 800)"; key f; key i; wait_ms 1500; key esc; away; wait_ms 1500; }
+launcher-interrupt() { path "$(at field 800)"; key f; wait_ms 1200; key esc; wait_ms 150; ipc launcher toggle; wait_ms 1200; ipc launcher close; away; wait_ms 1500; }
+notification() { vm 'notify-send "Fuze" "Une notification de test"'; sleep 8; }
+notifications-burst() { vm 'notify-send "Fuze" "Première"'; wait_ms 300; vm 'notify-send "Fuze" "Deuxième"'; wait_ms 300; vm 'notify-send "Fuze" "Troisième"'; sleep 8; }
+center() { ipc notifications toggle; wait_ms 1500; ipc notifications toggle; wait_ms 1500; }
+polkit() { vm 'hyprctl dispatch "hl.dsp.exec_cmd(\"pkexec true\")" >/dev/null'; wait_ms 2000; key esc; wait_ms 1500; }
+osd() { vm 'fuze sound volume output 0.5'; wait_ms 600; vm 'fuze sound volume output 0.4'; wait_ms 3000; }
+status-hover() { path "$(at status1 800)" "$(at status2 800)" "$(at clock 800)"; away; wait_ms 1500; }
+status-quick() { click "$(place status1)" $y; wait_ms 80; click "$(place status1)" $y; wait_ms 80; click "$(place status2)" $y; wait_ms 1500; click "$(( width / 2 ))" $(( height / 2 )); away; }
+status-card() { click "$(place status1)" $y; wait_ms 1500; click "$(place status2)" $y; wait_ms 1500; click "$(( width / 2 ))" $(( height / 2 )); away; wait_ms 1500; }
+clock() { click "$(place clock)" $y; wait_ms 1500; click "$(( width / 2 ))" $(( height / 2 )); away; wait_ms 1500; }
+
+# What each part of the screen is, in pixels: x,y wxh for wf-recorder.
+region() {
+  case $1 in
+    left) echo "0,0 640x120" ;;
+    centre) echo "$(( width / 2 - 520 )),0 1040x720" ;;
+    right) echo "$(( width - 760 )),0 760x620" ;;
+  esac
+}
+
+# Three workspaces with a window each, so the bar has drops to sweep; closed after.
+setup() {
+  local ws
+  for ws in 2 3; do
+    vm "hyprctl dispatch 'hl.dsp.focus({ workspace = $ws })' >/dev/null; hyprctl dispatch 'hl.dsp.exec_cmd(\"uwsm app -- com.mitchellh.ghostty.desktop\")' >/dev/null"
+    sleep 2
+  done
+  vm "hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })' >/dev/null"
+}
+
+# The page's list: every video there is, those of an earlier run included, so filming a few again
+# keeps the rest.
+index() {
+  local mode entry id name side title file first=1
+  cp "$ROOT/tools/anim.html" "$out/index.html"
+  {
+    echo "{\"pace\": $pace, \"videos\": ["
+    for mode in dark light; do
+      for entry in "${scenarios[@]}"; do
+        IFS='|' read -r id name side title <<<"$entry"
+        file=$mode-$name.mp4
+        [[ -f $out/$file ]] || continue
+        (( first )) || echo ","
+        first=0
+        printf '{"id": "%s", "file": "%s", "mode": "%s", "side": "%s", "title": "%s"}' "$id" "$file" "$mode" "$side" "$title"
+      done
+    done
+    echo "]}"
+  } >"$out/index.json"
+}
+
+# A user settings file back as it was: its old content, or none.
+put() {
+  if [[ -n $2 ]]; then
+    vm "cat > ~/.config/fuze/$1.toml" <<<"$2"
+  else
+    vm "rm -f ~/.config/fuze/$1.toml"
+  fi
+}
+
+record() {
+  local only=("$@") mode entry name side
+  command -v bc nc >/dev/null || { echo "tools/anim: needs bc and nc" >&2; exit 1; }
+  read -r width height < <(vm "hyprctl monitors -j | jq -r '.[0] | \"\(.width / .scale | floor) \(.height / .scale | floor)\"'")
+  vm 'command -v wf-recorder >/dev/null || sudo pacman -S --noconfirm --needed wf-recorder >/dev/null'
+  # The user's own theme and appearance come back as they were, whatever happens (globals: the
+  # trap runs after this function has returned).
+  theme=$(vm 'cat ~/.config/fuze/theme.toml 2>/dev/null' || true)
+  appearance=$(vm 'cat ~/.config/fuze/appearance.toml 2>/dev/null' || true)
+  volume=$(vm 'wpctl get-volume @DEFAULT_AUDIO_SINK@ | cut -d" " -f2')
+  before=$(vm 'hyprctl clients -j | jq -r ".[].address"')
+  restore() {
+    vm "wf_pid=\$(pgrep -x wf-recorder) && kill -INT \$wf_pid; wpctl set-volume @DEFAULT_AUDIO_SINK@ $volume" || true
+    put theme "$theme"
+    put appearance "$appearance"
+    vm 'hyprctl reload >/dev/null; fuze-shell ipc call settings reload >/dev/null; fuze appearance'
+    close_new com.mitchellh.ghostty "$before"
+    vm "hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })' >/dev/null"
+  }
+  trap restore EXIT
+  vm "fuze config set theme.animation.pace $pace"
+  [[ $(vm "fuze config get theme.animation.pace | jq '. == $pace'") == true ]] || { echo "tools/anim: the shell did not take pace $pace" >&2; exit 1; }
+  setup
+  mkdir -p "$out"
+  # The page in the theme's own colors.
+  vm "fuze config get theme.color.dark --json" | jq -r '":root { --bg: \(.background); --panel: \(.surface); --line: \(.border_inactive); --text: \(.text); --dim: \(.text_dim); --accent: \(.accent); --accent-text: \(.accent_text); }"' >"$out/theme.css"
+  for mode in dark light; do
+    vm "fuze config set appearance.mode $mode"
+    sleep 2
+    for entry in "${scenarios[@]}"; do
+      IFS='|' read -r _ name side _ <<<"$entry"
+      (( ${#only[@]} == 0 )) || printf '%s\n' "${only[@]}" | grep -qxF "$name" || continue
+      echo "$mode $name" >&2
+      away
+      sleep 1
+      vm "rm -f /tmp/anim.mp4; (wf-recorder -o \$(hyprctl monitors -j | jq -r '.[0].name') -g '$(region "$side")' -c libx264 -p preset=ultrafast -p crf=14 -f /tmp/anim.mp4 >/tmp/anim.log 2>&1 &)"
+      sleep 1
+      "$name"
+      # shellcheck disable=SC2016 # expands in the guest
+      vm 'kill -INT $(pgrep -x wf-recorder); while pgrep -x wf-recorder >/dev/null; do sleep 0.1; done'
+      vm 'base64 -w0 /tmp/anim.mp4' | base64 -d >"$out/$mode-$name.mp4"
+    done
+  done
+  index
+}
+
+case ${1:-} in
+  record) shift; record "$@" ;;
+  serve)
+    index
+    echo "http://$(hostname):$port"
+    exec python3 -m http.server "$port" --bind 0.0.0.0 --directory "$out"
+    ;;
+  *)
+    echo "usage: tools/anim record [scenario...] | serve" >&2
+    exit 1
+    ;;
+esac

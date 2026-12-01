@@ -1,0 +1,6 @@
+#!/bin/bash
+# The installer on the first console, from what the ISO carries: the source tree, the signed
+# repository and the address updates come from once installed (tools/iso).
+set -euo pipefail
+
+fuze install tui --source /srv/fuze-os --repo file:///srv/repo --update-repo "$(</srv/update-repo)"

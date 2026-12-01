@@ -1,0 +1,8 @@
+# Native x86_64 installation only; the Mac VM keeps its existing image packages.
+base
+linux
+linux-firmware
+btrfs-progs
+cryptsetup
+dosfstools
+sudo

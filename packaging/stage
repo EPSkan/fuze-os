@@ -1,0 +1,143 @@
+#!/bin/bash
+# summary: Lay out the fuze package under a root directory: the one place that maps repo trees to install paths.
+# usage: packaging/stage <destdir> <binary>...   (each binary lands in /usr/bin)
+set -euo pipefail
+
+if (( $# < 2 )); then
+  echo "usage: packaging/stage <destdir> <binary>..." >&2
+  exit 1
+fi
+dest=$1
+shift
+src=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+share=$dest/usr/share/fuze
+
+install -Dm755 -t "$dest/usr/bin" "$@"
+install -Dm755 -t "$dest/usr/bin" "$src"/bin/*
+cp -a --no-preserve=ownership "$src/rootfs/." "$dest/"
+# Our license and its Required Notice go with every copy, as do the notices of what we ship from
+# others (Phosphor's MIT asks for its own).
+install -Dm644 -t "$dest/usr/share/licenses/fuze" "$src/LICENSE" "$src/THIRD_PARTY_NOTICES.md"
+for tree in themes shell migrations; do
+  [[ -d $src/$tree ]] || continue
+  install -d "$share/$tree"
+  cp -a --no-preserve=ownership "$src/$tree/." "$share/$tree/"
+done
+
+# Boot screen: the Plymouth theme takes its colors from the dark palette (there is no session
+# yet to pick a mode) and its logo from the canonical artwork, rendered to PNG because Plymouth reads no SVG.
+fuze_bin=""
+for binary in "$@"; do
+  [[ $(basename "$binary") == fuze ]] && fuze_bin=$binary
+done
+if [[ -n $fuze_bin ]]; then
+  FUZE_PATH=$share XDG_CONFIG_HOME=/nonexistent "$fuze_bin" i18n files "$dest"
+  token() { jq -r ".${1#theme.}" "$share/boot/theme.json"; }
+  # "#rrggbb" -> "r, g, b" between 0 and 1, as Plymouth wants.
+  floats() { awk -v r=$((16#${1:1:2})) -v g=$((16#${1:3:2})) -v b=$((16#${1:5:2})) 'BEGIN { printf "%.3f, %.3f, %.3f", r / 255, g / 255, b / 255 }'; }
+  shape() { printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s">%s</svg>' "$1" "$2" "$3"; }
+
+  plymouth=$dest/usr/share/plymouth/themes/fuze
+  install -d "$plymouth"
+  install -m644 "$src/packaging/plymouth/fuze.plymouth" "$plymouth/"
+  "$src/packaging/boot-assets" "$share/boot" "$share" "$fuze_bin"
+  background=$(token theme.color.dark.background)
+  cp "$share/boot/head.png" "$share/boot/"spinner-*.png "$plymouth/"
+  # The password field and its dots, drawn larger than designed: Plymouth scales them to the screen.
+  zoom=4
+  animated=0
+  [[ $(token theme.animation.enabled) != true ]] || animated=1
+  sed -e "s/@BACKGROUND@/$(floats "$background")/" \
+      -e "s/@HEAD_SHARE@/$(token theme.boot.head_share)/g" \
+      -e "s/@HEAD_AT@/$(token theme.boot.head_at)/g" \
+      -e "s/@SPINNER_SHARE@/$(token theme.boot.spinner_share)/g" \
+      -e "s/@SPINNER_AT@/$(token theme.boot.spinner_at)/g" \
+      -e "s/@SPINNER_SIZE@/$(token theme.boot.spinner_size)/g" \
+      -e "s/@ART_ZOOM@/$zoom/g" \
+      -e "s/@FPS@/$(token theme.boot.frames_per_second)/g" \
+      -e "s/@ANIMATED@/$animated/g" \
+      -e "s/@FRAMES@/$(awk -v fps="$(token theme.boot.frames_per_second)" -v cycle="$(token theme.boot.cycle_duration)" 'BEGIN {print fps * cycle}')/g" \
+      "$src/packaging/plymouth/fuze.script.in" >"$plymouth/fuze.script"
+  shape 12 12 "<circle cx='6' cy='6' r='5' fill='$(token theme.color.dark.accent)'/>" | rsvg-convert -z "$zoom" -o "$plymouth/bullet.png"
+  width=$(token theme.boot.password_width) height=$(token theme.boot.password_height)
+  border=$(token theme.boot.password_border) radius=$(token theme.boot.password_radius)
+  shape "$width" "$height" "<rect x='$border' y='$border' width='$((width - 2 * border))' height='$((height - 2 * border))' rx='$radius' fill='$(token theme.color.dark.card)' stroke='$(token theme.color.dark.border_active)' stroke-width='$border'/>" \
+    | rsvg-convert -z "$zoom" -o "$plymouth/password.png"
+
+  # The desktop's icons for the terminal (ADR 0019): a font made from glyphs.js, and the prompt
+  # with each {icon:name} replaced by its character.
+  # Other terminals have no Ghostty font mapping: the same prompt uses text symbols there.
+  awk 'BEGIN {
+    split("folder git-branch pencil check plus archive warning trash arrow-right document arrow-up arrow-down", names)
+    split("dir git M A ? stash ! D R T ^ v", symbols)
+    for (i in names) icon["{icon:" names[i] "}"] = symbols[i]
+  }
+  { for (name in icon) while ((at = index($0, name)) > 0)
+      $0 = substr($0, 1, at - 1) icon[name] substr($0, at + length(name))
+    print }' "$share/terminal/starship.toml" >"$share/terminal/starship-text.toml"
+  ! grep -q '{icon:' "$share/terminal/starship-text.toml" || { echo "stage: a prompt icon has no text symbol" >&2; exit 1; }
+  install -d "$dest/usr/share/fonts/fuze"
+  icons=$(mktemp)
+  FUZE_PATH=$share XDG_CONFIG_HOME=/nonexistent "$fuze_bin" theme icons "$src/shell/Commons/glyphs.js" \
+    "$dest/usr/share/fonts/fuze/FuzeIcons.ttf" "$icons"
+  awk -F '\t' 'NR == FNR { icon["{icon:" $1 "}"] = $2; next }
+    { for (name in icon) while ((at = index($0, name)) > 0)
+        $0 = substr($0, 1, at - 1) icon[name] substr($0, at + length(name))
+      print }' "$icons" "$share/terminal/starship.toml" \
+    >"$share/terminal/starship.toml.new"
+  mv "$share/terminal/starship.toml.new" "$share/terminal/starship.toml"
+  rm -f "$icons"
+  ! grep -q '{icon:' "$share/terminal/starship.toml" || { echo "stage: an icon of starship.toml is not in glyphs.js" >&2; exit 1; }
+
+  # The Fuze head a new terminal greets with (ADR 0019), a picture per mode in the logo's red,
+  # on transparent ground.
+  for mode in dark light; do
+    red=theme.brand.red
+    [[ $mode == dark ]] && red=theme.brand.red_on_dark
+    sed "s/currentColor/$(token "$red")/" "$src/rootfs/usr/share/fuze/brand/fuze-head.svg" \
+      | rsvg-convert -h 512 -o "$share/terminal/logo-$mode.png"
+  done
+
+  # Fuze III in the dock (ADR 0066): his face on the pack's grid, inside the same light rim as
+  # Files and Settings. A PNG, as the shell's Qt SVG has no clip path to round the photo.
+  read -r canvas tile radius rim rim_color < <(jq -r '.brand.pack_icon | "\(.canvas) \(.tile) \(.radius) \(.rim) \(.rim_color)"' "$share/boot/theme.json")
+  read -r inset inner corner < <(awk -v c="$canvas" -v t="$tile" -v r="$radius" -v m="$rim" 'BEGIN { i = (c - t) / 2; print i, i + m, r - m }')
+  photo=$share/avatars/channel.svg
+  cat >"$photo" <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 $canvas $canvas">
+<clipPath id="tile"><rect x="$inner" y="$inner" width="$(awk -v t="$tile" -v m="$rim" 'BEGIN { print t - 2 * m }')" height="$(awk -v t="$tile" -v m="$rim" 'BEGIN { print t - 2 * m }')" rx="$corner"/></clipPath>
+<rect x="$inset" y="$inset" width="$tile" height="$tile" rx="$radius" fill="$rim_color"/>
+<image x="$inset" y="$inset" width="$tile" height="$tile" preserveAspectRatio="xMidYMid slice" clip-path="url(#tile)" xlink:href="le-colis.jpg"/>
+</svg>
+SVG
+  install -d "$dest/usr/share/icons/hicolor/256x256/apps"
+  rsvg-convert -w 256 -h 256 "$photo" -o "$dest/usr/share/icons/hicolor/256x256/apps/be.fuze.Channel.png"
+  rm "$photo"
+fi
+
+# App icons: Adwaita's folders and places are blue, against the duotone rule. The Fuze icon
+# theme holds the same drawings turned to the gray of equal brightness, and takes everything
+# else from Adwaita.
+adwaita=/usr/share/icons/Adwaita/scalable/places
+icons=$dest/usr/share/icons/Fuze
+install -d "$icons/scalable/places"
+for svg in "$adwaita"/*.svg; do
+  perl -pe 's{#([0-9a-fA-F]{6})\b}{
+    my ($r, $g, $b) = map { hex } unpack "(A2)3", $1;
+    sprintf "#%02x%02x%02x", (int(0.2126 * $r + 0.7152 * $g + 0.0722 * $b + 0.5)) x 3
+  }ge' "$svg" >"$icons/scalable/places/$(basename "$svg")"
+done
+cat >"$icons/index.theme" <<'THEME'
+[Icon Theme]
+Name=Fuze
+Comment=Adwaita in black, white and grays
+Inherits=Adwaita,hicolor
+Directories=scalable/places
+
+[scalable/places]
+Context=Places
+Size=128
+MinSize=8
+MaxSize=512
+Type=Scalable
+THEME

@@ -1,0 +1,2 @@
+# The Mac launcher's port (fuze-display-link.service): the user at the screen may write to it.
+SUBSYSTEM=="virtio-ports", ATTR{name}=="be.fuze.display", TAG+="uaccess"

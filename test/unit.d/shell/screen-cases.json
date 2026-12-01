@@ -1,0 +1,54 @@
+[
+  {
+    "case": "a screen alone, by description",
+    "screens": [{ "name": "DP-1", "description": "Acme Wide 123" }],
+    "entries": [{ "description": "Acme Wide 123" }],
+    "expected": [0]
+  },
+  {
+    "case": "a screen alone, by connector",
+    "screens": [{ "name": "DP-1", "description": "Acme Wide 123" }],
+    "entries": [{ "name": "DP-1" }],
+    "expected": [0]
+  },
+  {
+    "case": "a connector entry stays on its port",
+    "screens": [{ "name": "DP-4", "description": "Acme Wide 123" }],
+    "entries": [{ "name": "DP-1" }],
+    "expected": [null]
+  },
+  {
+    "case": "twins, by description",
+    "screens": [{ "name": "DP-1", "description": "Acme Wide 123" }, { "name": "DP-2", "description": "Acme Wide 123" }],
+    "entries": [{ "description": "Acme Wide 123" }],
+    "expected": [null, null]
+  },
+  {
+    "case": "twins, by connector",
+    "screens": [{ "name": "DP-1", "description": "Acme Wide 123" }, { "name": "DP-2", "description": "Acme Wide 123" }],
+    "entries": [{ "name": "DP-2" }],
+    "expected": [null, 0]
+  },
+  {
+    "case": "twins beside another screen, by description",
+    "screens": [
+      { "name": "DP-1", "description": "Acme Wide 123" },
+      { "name": "DP-2", "description": "Acme Wide 123" },
+      { "name": "HDMI-A-1", "description": "Other Panel 9" }
+    ],
+    "entries": [{ "description": "Acme Wide 123" }, { "description": "Other Panel 9" }],
+    "expected": [null, null, 1]
+  },
+  {
+    "case": "a connector entry wins over a description entry",
+    "screens": [{ "name": "DP-1", "description": "Acme Wide 123" }],
+    "entries": [{ "description": "Acme Wide 123" }, { "name": "DP-1" }],
+    "expected": [1]
+  },
+  {
+    "case": "a screen without a description, by connector",
+    "screens": [{ "name": "Virtual-1", "description": "" }],
+    "entries": [{ "name": "Virtual-1" }],
+    "expected": [0]
+  }
+]

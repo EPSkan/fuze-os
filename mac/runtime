@@ -1,0 +1,85 @@
+#!/bin/bash
+# summary: Build the VM runtime for the Mac: QEMU with VirGL, drawing on the Mac GPU (build/runtime/prefix).
+# QEMU from Homebrew renders the guest on the CPU. This one replays the guest's OpenGL on the Mac
+# GPU (virglrenderer over macOS OpenGL), and hands each output to the launcher as an IOSurface.
+# Our changes: mac/qemu/*.patch and mac/virglrenderer/*.patch (ADR 0013).
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+work=$repo/build/runtime
+prefix=$work/prefix
+qemu_version=11.1.2
+qemu_sha256=731b5681e4bb18be313231579b8efd0296c5b015fa36dc533874b639ba838016
+virgl_version=1.3.0
+virgl_sha256=065bc56e89e6f631f96101cd62eba0748e48eb888b434edc86e89d05395e76f3
+
+for tool in meson ninja pkg-config; do
+  command -v "$tool" >/dev/null || { echo "missing $tool: brew install meson ninja pkgconf" >&2; exit 1; }
+done
+
+fetch() { # url sha256 file
+  [[ -f $3 ]] || curl -fsSL "$1" -o "$3"
+  echo "$2  $3" | shasum -a 256 -c --quiet
+}
+
+mkdir -p "$work"
+cd "$work"
+# shellcheck source=mac/dependencies
+source "$repo/mac/dependencies"
+fetch "https://gitlab.freedesktop.org/virgl/virglrenderer/-/archive/$virgl_version/virglrenderer-$virgl_version.tar.gz" \
+  "$virgl_sha256" virglrenderer.tar.gz
+fetch "https://download.qemu.org/qemu-$qemu_version.tar.xz" "$qemu_sha256" qemu.tar.xz
+
+rm -rf "virglrenderer-$virgl_version" virgl-build "qemu-$qemu_version"
+tar -xzf virglrenderer.tar.gz
+for patch in "$repo"/mac/virglrenderer/*.patch; do
+  patch -d "virglrenderer-$virgl_version" -p1 -s <"$patch"
+done
+# No EGL or GLX on macOS: QEMU gives virglrenderer its OpenGL contexts.
+meson setup virgl-build "virglrenderer-$virgl_version" --prefix="$prefix" --buildtype=release \
+  -Dplatforms= -Dminigbm_allocation=false -Dvenus=false -Dtests=false >/dev/null
+ninja -C virgl-build install >/dev/null
+
+tar -xJf qemu.tar.xz
+cd "qemu-$qemu_version"
+for patch in "$repo"/mac/qemu/*.patch; do
+  patch -p1 -s <"$patch"
+done
+./configure --prefix="$prefix" --without-default-features \
+  --target-list=aarch64-softmmu --enable-hvf --enable-virglrenderer --enable-opengl \
+  --enable-gio --enable-dbus-display --enable-slirp --disable-docs --disable-sdl --disable-gtk \
+  --enable-tools --enable-pixman --enable-coreaudio --audio-drv-list=coreaudio \
+  --disable-modules --disable-pvg >/dev/null
+ninja -C build install >/dev/null
+
+# HVF needs the hypervisor entitlement; an ad hoc signature carries it on this Mac.
+entitlements=$(mktemp)
+trap 'rm -f "$entitlements"' EXIT
+cat >"$entitlements" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.security.hypervisor</key><true/></dict></plist>
+PLIST
+xattr -cr "$prefix/bin/qemu-system-aarch64"
+codesign --force --sign - --entitlements "$entitlements" "$prefix/bin/qemu-system-aarch64"
+licenses=$prefix/share/licenses
+mkdir -p "$licenses"
+while read -r name file; do
+  if [[ -f $work/$file ]]; then
+    install -m644 "$work/$file" "$licenses/$name.txt"
+  else
+    [[ -s $licenses/$name.txt ]] || { echo "Missing runtime license: $name" >&2; exit 1; }
+  fi
+done <<SOURCES
+QEMU qemu-$qemu_version/COPYING
+VirGL virglrenderer-$virgl_version/COPYING
+GLib dependencies/glib/COPYING
+PCRE2 dependencies/pcre2/COPYING
+libffi dependencies/libffi/LICENSE
+libepoxy dependencies/epoxy/COPYING
+Pixman dependencies/pixman/COPYING
+libslirp dependencies/slirp/COPYRIGHT
+libintl dependencies/glib/subprojects/proxy-libintl-0.5/COPYING
+SOURCES
+touch "$prefix/.runtime-macos26"
+echo "$prefix/bin/qemu-system-aarch64"

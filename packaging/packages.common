@@ -1,0 +1,86 @@
+# Packages installed on every target (aarch64 and x86_64).
+# One package per line. A comment says why when the choice is not obvious.
+
+# Desktop core
+plymouth
+fuze-hyprland
+fuze-hyprbars
+quickshell
+# Looping video wallpapers in the shell (QtMultimedia through FFmpeg); ffmpeg also makes their stills
+qt6-multimedia
+qt6-multimedia-ffmpeg
+ffmpeg
+mesa
+uwsm
+greetd
+
+# Plumbing: what makes the desktop work without setup
+pipewire
+pipewire-alsa
+pipewire-pulse
+fuze-wireplumber
+# Real-time scheduling for audio threads, without it PipeWire warns and can crackle under load
+rtkit
+networkmanager
+# The radio rules of the country the access point announces: without them the kernel keeps the
+# world rules, 5 GHz only listens and the transmit power stays low.
+wireless-regdb
+bluez
+bluez-utils
+polkit
+# Accounts for Settings (Users page): creating, deleting, administrators, through polkit
+accountsservice
+# Fingerprints: enrolled in Settings > Users, they unlock the lock screen (pam.d/fuze-lock-fingerprint)
+fprintd
+power-profiles-daemon
+# Swap in compressed memory, before systemd-oomd has to kill an app (ADR 0024)
+zram-generator
+# Snapshots of / taken by fuze update before touching packages (ADR 0026)
+snapper
+# The login keyring, unlocked at login (pam.d/fuze-greetd): where Brave keeps its secrets (ADR 0025)
+gnome-keyring
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+wl-clipboard
+# Screenshots (fuze-screenshot)
+grim
+slurp
+brightnessctl
+playerctl
+
+# The terminal's shell and prompt (ADR 0019): fish in Ghostty only, the login shell stays bash;
+# starship draws the prompt.
+fish
+starship
+# Browser (docs/apps.md): official binaries, packaged by tools/package.
+brave-bin
+# Default terminal (docs/apps.md). aarch64: built by tools/package (packaging/ghostty).
+ghostty
+
+# App icons for the dock, all in one rounded square (ADR 0017), built by tools/package
+fuze-app-icons
+# Cursor, applied by `fuze appearance`
+adwaita-cursors
+# GTK 3 apps drawn like libadwaita ones, recolored from the theme tokens by `fuze appearance`
+adw-gtk-theme
+# Qt 5 and Qt 6 apps take the theme palette, fonts and icons, and follow changes live (ADR 0014)
+qt5ct
+qt6ct
+
+# Fonts (themes/fuze/theme.toml, [font])
+inter-font
+# Fallback glyphs for non-Latin scripts and CJK (ADR 0036).
+noto-fonts
+noto-fonts-cjk
+# The same JetBrains Mono, Nerd Font build: icons for the prompt and terminal tools
+ttf-jetbrains-mono-nerd
+
+# File manager: Nautilus (GTK4/libadwaita) for its clean look, Sushi for Quick Look on Space.
+nautilus
+sushi
+# Phones (MTP) and network shares (SMB) in the sidebar
+gvfs
+gvfs-mtp
+gvfs-smb
+
+cliphist

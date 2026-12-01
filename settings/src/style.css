@@ -1,0 +1,75 @@
+/* Settings laid out as macOS does it, in the desktop's duotone: named colors only (fuze.css
+   sets them from the theme), so dark and light follow by themselves. */
+
+.fuze-scale-value {
+  font-feature-settings: "tnum";
+}
+
+/* The scrollbar floats over the list's right edge: keep the rows clear of it. */
+.navigation-sidebar {
+  padding-right: 8px;
+}
+
+.navigation-sidebar > row {
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: var(--fuze-radius-small);
+}
+
+
+/* Every account picture: initials on the accent, flat, in a rounded square of the theme. Never
+   libadwaita's colored circle. */
+avatar {
+  background-color: @accent_bg_color;
+  background-image: none;
+  color: @accent_fg_color;
+  border-radius: var(--fuze-radius-medium);
+}
+
+/* Behind a dialog the window stays readable, as behind a macOS sheet: libadwaita doubles the
+   theme's shade (70% black in dark), this keeps a light veil. */
+floating-sheet > dimming,
+bottom-sheet > dimming {
+  background-color: RGB(from var(--shade-color) r g b / calc(alpha * 0.6));
+}
+
+/* A wallpaper tile is the picture itself, to its rounded edges: no margin inside the card. */
+.fuze-wallpaper {
+  border-radius: var(--fuze-radius-medium);
+  background-color: @card_bg_color;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.fuze-wallpaper.selected {
+  outline-color: @accent_bg_color;
+}
+
+/* The screen whose settings show below the arrangement: inside the card, where cards touch. */
+.fuze-screen.selected {
+  box-shadow: inset 0 0 0 2px @accent_bg_color;
+}
+
+/* A video's mark, legible on any picture: the window's own colors on a small chip. */
+.fuze-wallpaper-badge {
+  color: @window_fg_color;
+  background-color: @window_bg_color;
+  border-radius: var(--fuze-radius-small);
+  padding: 4px;
+}
+
+/* The current page is a stronger signal than the hover, not the same one: a firmer fill and a
+   heavier label (as the CRM's rail: hover muted, current accent and medium weight). */
+.navigation-sidebar > row:selected {
+  background-color: alpha(@window_fg_color, 0.16);
+}
+
+.navigation-sidebar > row:selected label {
+  font-weight: 600;
+}
+
+/* Cards of settings have no hover, as on a Mac: a setting is not a place to go. */
+list.boxed-list > row:hover,
+list.boxed-list > row.activatable:hover {
+  background-color: transparent;
+}

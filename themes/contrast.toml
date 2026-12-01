@@ -1,0 +1,281 @@
+[[pair]]
+text = "control_outline"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "caption_close_ink"
+on = "caption_close"
+min = 4.5
+
+# Contrast every theme keeps, in both modes. Checked by `fuze theme check` and on every commit.
+# WCAG 2.2 ratios: 7 for text people read, 4.5 for secondary text, 3 for shapes that carry meaning.
+# A translucent surface is judged over the worst of black and white.
+
+[[pair]]
+text = "control_ink"
+on = "control_close"
+min = 4.5
+
+[[pair]]
+text = "control_ink"
+on = "control_minimize"
+min = 4.5
+
+[[pair]]
+text = "control_ink"
+on = "control_maximize"
+min = 4.5
+
+[[pair]]
+text = "text"
+on = "surface"
+min = 7.0
+
+[[pair]]
+text = "text_dim"
+on = "surface"
+min = 4.5
+
+[[pair]]
+text = "text"
+on = "background"
+min = 7.0
+
+[[pair]]
+text = "island_text"
+on = "island"
+min = 7.0
+
+[[pair]]
+text = "island_text_dim"
+on = "island"
+min = 4.5
+
+[[pair]]
+text = "island_text"
+on = "island_highlight"
+min = 7.0
+
+[[pair]]
+text = "island_text_dim"
+on = "island_highlight"
+min = 4.5
+
+# Selected text in a field.
+[[pair]]
+text = "island"
+on = "island_text_dim"
+min = 7.0
+
+[[pair]]
+text = "border_active"
+on = "background"
+min = 3.0
+
+[[pair]]
+text = "logo"
+on = "background"
+min = 3.0
+
+[[pair]]
+text = "accent_text"
+on = "accent"
+min = 7.0
+
+[[pair]]
+text = "accent"
+on = "surface"
+min = 4.5
+
+[[pair]]
+text = "text"
+on = "sidebar"
+min = 7.0
+
+[[pair]]
+text = "text_dim"
+on = "sidebar"
+min = 4.5
+
+[[pair]]
+text = "text"
+on = "card"
+min = 7.0
+
+[[pair]]
+text = "text_dim"
+on = "card"
+min = 4.5
+
+[[pair]]
+text = "text"
+on = "popover"
+min = 7.0
+
+[[pair]]
+text = "text_dim"
+on = "popover"
+min = 4.5
+
+[[pair]]
+text = "accent_text"
+on = "destructive"
+min = 7.0
+
+[[pair]]
+text = "destructive"
+on = "surface"
+min = 4.5
+
+[[pair]]
+text = "accent_text"
+on = "success"
+min = 7.0
+
+[[pair]]
+text = "success"
+on = "surface"
+min = 4.5
+
+[[pair]]
+text = "accent_text"
+on = "warning"
+min = 7.0
+
+[[pair]]
+text = "warning"
+on = "surface"
+min = 4.5
+
+[[pair]]
+text = "accent_text"
+on = "error"
+min = 7.0
+
+[[pair]]
+text = "error"
+on = "surface"
+min = 4.5
+
+[[pair]]
+text = "accent"
+on = "card"
+min = 4.5
+
+[[pair]]
+text = "ansi_1"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_2"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_3"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_4"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_5"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_6"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_7"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_8"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_9"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_10"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_11"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_12"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_13"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_14"
+on = "surface"
+min = 3.0
+
+[[pair]]
+text = "ansi_15"
+on = "surface"
+min = 3.0
+
+# A day or a choice on a light disc in the island (today in the status card's calendar).
+[[pair]]
+text = "island"
+on = "island_text"
+min = 7.0
+
+[[pair]]
+# The password on the lock and login screens' frosted field.
+text = "lock_ink"
+on = "lock_field"
+min = 4.5
+
+[[pair]]
+text = "text_dim"
+on = "background"
+min = 4.5
+
+[[pair]]
+text = "installer_accent"
+on = "surface"
+min = 4.5
+
+[[pair]]
+text = "installer_accent"
+on = "sidebar"
+min = 4.5
+
+[[pair]]
+text = "installer_accent"
+on = "card"
+min = 4.5
+
+[[pair]]
+text = "accent_text"
+on = "installer_accent"
+min = 7.0
+
+[[pair]]
+text = "border_active"
+on = "card"
+min = 3.0

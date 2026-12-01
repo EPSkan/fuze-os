@@ -1,0 +1,5 @@
+#!/bin/bash
+# summary: Exit 0 when a screen brightness the system can set exists (a laptop panel), 1 otherwise.
+set -euo pipefail
+
+compgen -G "/sys/class/backlight/*" >/dev/null

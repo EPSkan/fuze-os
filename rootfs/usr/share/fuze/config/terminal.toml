@@ -1,0 +1,3 @@
+# The terminal (Ghostty with fish).
+# Greet a new terminal with the Fuze head, the time and the date.
+greeting = true

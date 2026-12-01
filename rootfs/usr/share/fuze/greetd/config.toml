@@ -1,0 +1,11 @@
+# Login on the first console, with the Fuze greeter (bin/fuze-greeter).
+# PAM service fuze-greetd: greetd's own, plus the login keyring unlocked with the password.
+[general]
+service = "fuze-greetd"
+
+[terminal]
+vt = 1
+
+[default_session]
+command = "fuze-greeter"
+user = "greeter"

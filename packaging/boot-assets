@@ -1,0 +1,46 @@
+#!/bin/bash
+# summary: Render the shared boot artwork and spinner from the theme.
+set -euo pipefail
+
+output=${1:?Usage: packaging/boot-assets <output> <share> <fuze>}
+share=${2:?}
+binary=${3:?}
+mkdir -p "$output"
+FUZE_PATH=$share XDG_CONFIG_HOME=/nonexistent "$binary" config get theme >"$output/theme.json"
+token() { jq -r ".$1" "$output/theme.json"; }
+sed "s/currentColor/$(token color.dark.logo)/" "$share/brand/fuze-head.svg" \
+  | rsvg-convert -h 1024 -o "$output/head.png"
+size=$(token boot.spinner_size) stroke=$(token boot.spinner_stroke)
+fps=$(token boot.frames_per_second) cycle=$(token boot.cycle_duration)
+rotation=$(token boot.rotation_duration) stretch=$(token boot.stretch_duration)
+color=$(token color.dark.accent)
+# Drawn at four times its designed size: Plymouth scales it down to its share of a 4K screen too.
+awk -v output="$output" -v size="$size" -v stroke="$stroke" -v fps="$fps" \
+    -v cycle="$cycle" -v rotation="$rotation" -v stretch="$stretch" -v color="$color" '
+function ease(x, lo, hi, t, bx, i) {
+  lo=0; hi=1;
+  for(i=0;i<24;i++) {
+    t=(lo+hi)/2; bx=3*(1-t)*(1-t)*t*.42+3*(1-t)*t*t*.58+t*t*t;
+    if(bx<x) lo=t; else hi=t;
+  }
+  return 3*(1-t)*t*t+t*t*t;
+}
+BEGIN {
+  pi=atan2(0,-1); radius=(size-stroke)/2; circumference=2*pi*radius;
+  for(frame=0;frame<fps*cycle;frame++) {
+    time=frame/fps; phase=(time/stretch)%1;
+    if(phase<.5) { e=ease(phase*2); arc=.75*e; offset=.25*e; }
+    else { e=ease((phase-.5)*2); arc=.75+(.01-.75)*e; offset=.25+(.99-.25)*e; }
+    file=sprintf("%s/spinner-%03d.svg",output,frame);
+    printf "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%s\" height=\"%s\" viewBox=\"0 0 %s %s\">",size*4,size*4,size,size >file;
+    printf "<circle cx=\"%s\" cy=\"%s\" r=\"%s\" fill=\"none\" stroke=\"%s\" stroke-width=\"%s\" stroke-linecap=\"round\" stroke-dasharray=\"%s %s\" stroke-dashoffset=\"%s\" transform=\"rotate(%s %s %s)\"/></svg>",
+      size/2,size/2,radius,color,stroke,arc*circumference,2*circumference,-offset*circumference,time/rotation*360,size/2,size/2 >file;
+    close(file);
+  }
+}'
+for svg in "$output"/spinner-*.svg; do
+  rsvg-convert "$svg" -o "${svg%.svg}.png"
+  rm "$svg"
+done
+still=$(awk -v fps="$fps" -v stretch="$stretch" 'BEGIN {printf "%03d", fps * stretch / 2}')
+cp "$output/spinner-$still.png" "$output/spinner-static.png"

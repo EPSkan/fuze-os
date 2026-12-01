@@ -1,0 +1,8 @@
+[Unit]
+Description=Synchronize connected calendars and contacts
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/fuze accounts sync --if-stale --json
+UMask=0077

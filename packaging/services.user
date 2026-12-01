@@ -1,0 +1,16 @@
+# User services enabled for every user (systemctl --global), by the installer and the dev image.
+
+fuze-shell
+fuze-appearance
+fuze-display-link
+# Light and dark on schedule (appearance.mode_auto)
+fuze-mode.timer
+
+fuze-clipboard.service
+fuze-accounts.timer
+# Every sleep waits for the lock, and the screens come back on waking (ADR 0050)
+fuze-sleep-guard.service
+# Spotify updates in the background, its download in the island (ADR 0056)
+fuze-spotify-update.timer
+# Fuze's intro jingle once a session opens (sound.login, ADR 0060)
+fuze-login-sound.service

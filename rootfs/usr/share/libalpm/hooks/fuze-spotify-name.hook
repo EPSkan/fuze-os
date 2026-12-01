@@ -1,0 +1,15 @@
+# The Spotify client's own entry says "Spotify (Launcher)". An entry of the same id in
+# /usr/local/share comes first in XDG_DATA_DIRS: it is the client's, renamed Spotify, rewritten
+# whenever the client or this hook is installed or upgraded, removed with the client.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/share/applications/spotify-launcher.desktop
+Target = usr/share/libalpm/hooks/fuze-spotify-name.hook
+
+[Action]
+Description = Naming the Spotify client Spotify
+When = PostTransaction
+Exec = /usr/bin/sh -c 'own=/usr/share/applications/spotify-launcher.desktop entry=/usr/local/share/applications/spotify-launcher.desktop; if [ -f "$own" ]; then mkdir -p "${entry%/*}" && sed "s/^Name=.*/Name=Spotify/" "$own" >"$entry"; else rm -f "$entry"; fi'

@@ -1,0 +1,146 @@
+#!/bin/bash
+# summary: Build the dev VM image (kernel, initramfs, qcow2 root) into build/. Runs as root in the build machine (tools/machine).
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+image_dir=$repo/tools/image
+out=$repo/build
+rootfs=/var/tmp/fuze-rootfs
+size=${FUZE_IMAGE_SIZE:-10G}
+minimum_app_space_kib=$((20 * 1024 * 1024))
+user=dev
+app=0
+case ${1:-} in
+  --app)
+    size=${FUZE_IMAGE_SIZE:-64G}
+    available_space_kib=$(df -Pk "$repo" | awk 'END {print $4}')
+    if (( available_space_kib < minimum_app_space_kib )); then
+      echo "Building the app image requires $((minimum_app_space_kib / 1024 / 1024)) GiB free on the Mac; the previous image is preserved." >&2
+      exit 1
+    fi
+    app=1
+    destination=$repo/build/app-image
+    staging=$(mktemp -d "$repo/build/fuze-app-image.XXXXXX")
+    out=$staging
+    rootfs=$(mktemp -d /var/tmp/fuze-app-rootfs.XXXXXX)
+    ;;
+  "") ;;
+  *) echo "Usage: tools/image/build [--app]" >&2; exit 1 ;;
+esac
+raw=$out/root.img
+(( !app )) || raw=$rootfs.img
+
+# shellcheck source=packaging/lists.sh
+source "$repo/packaging/lists.sh"
+
+if (( app )); then
+  packages=(base sudo)
+else
+  mapfile -t packages < <(read_list "$image_dir/packages")
+fi
+# Arch Linux ARM names its kernel package, and the file it installs, its own way.
+if [[ $(uname -m) == aarch64 ]]; then
+  kernel_package=linux-aarch64
+  packages+=("$kernel_package") kernel=Image
+else
+  kernel_package=linux
+  packages+=("$kernel_package") kernel=vmlinuz-linux
+fi
+
+rm -rf "$rootfs"
+mkdir -p "$rootfs" "$out"
+# pacman inside arch-chroot needs the root to be a mount point to check free space.
+if (( app )); then
+  mount --bind "$rootfs" "$rootfs"
+else
+  # The installer must see the dev image filesystem, not the build host.
+  rm -f "$raw"
+  truncate -s "$size" "$raw"
+  mkfs.ext4 -q -L root "$raw"
+  mount -o loop "$raw" "$rootfs"
+fi
+cleanup() {
+  if mountpoint -q "$rootfs"; then umount -R "$rootfs" || return; fi
+  if (( app )); then
+    rm -rf "$rootfs" "$staging"
+    rm -f "$raw"
+  fi
+}
+trap cleanup EXIT
+pacstrap -c -M "$rootfs" "${packages[@]}"
+# Arch Linux ships its mirrorlist all commented out (Arch Linux ARM does not): the worldwide mirror.
+# shellcheck disable=SC2016
+grep -q '^Server' "$rootfs/etc/pacman.d/mirrorlist" ||
+  echo 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' >>"$rootfs/etc/pacman.d/mirrorlist"
+cp -a --no-preserve=ownership "$image_dir/overlay/." "$rootfs/"
+if (( app )); then
+  # The app must boot without a checkout and without the harness's passwordless privileges.
+  sed -i '/^fuze[[:space:]]/d' "$rootfs/etc/fstab"
+  rm "$rootfs/etc/sudoers.d/10-dev" "$rootfs/etc/polkit-1/rules.d/49-fuze-dev.rules" \
+    "$rootfs/etc/profile.d/fuze-dev.sh"
+  printf '%%wheel ALL=(ALL:ALL) ALL\n' >"$rootfs/etc/sudoers.d/20-fuze-admin"
+  printf "10.0.2.2 mac.fuze\n" >>"$rootfs/etc/hosts"
+  chmod 440 "$rootfs/etc/sudoers.d/20-fuze-admin"
+  arch-chroot "$rootfs" visudo -cf /etc/sudoers.d/20-fuze-admin
+fi
+
+arch-chroot "$rootfs" useradd -m -G wheel -s /bin/bash "$user"
+# The prototype account also serves the greeter and polkit tests.
+echo "$user:$user" | arch-chroot "$rootfs" chpasswd
+if (( !app )); then
+  install -d -m 700 -o 1000 -g 1000 "$rootfs/home/$user/.ssh"
+  install -m 600 -o 1000 -g 1000 "$out/dev-key.pub" "$rootfs/home/$user/.ssh/authorized_keys"
+  arch-chroot "$rootfs" systemctl enable sshd
+  install -m 755 "$out/btvirt" "$rootfs/usr/local/bin/btvirt"
+  # Dev only: no idle lock or screens off, they would stop the tests (a test turns them on itself).
+  install -d -o 1000 -g 1000 "$rootfs/home/$user/.config" "$rootfs/home/$user/.config/fuze"
+  printf '[plugged]\nlock_after = 0\nscreen_off_after = 0\nsleep_after = 0\n' | install -m 644 -o 1000 -g 1000 /dev/stdin "$rootfs/home/$user/.config/fuze/idle.toml"
+fi
+
+# The checkout sits where the VM mounts it (/srv/fuze-os), so the local package repository has
+# the same address while building and once booted. A worktree's build/ links to the main checkout,
+# so that is the one mounted.
+install -d -m 755 "$rootfs/srv/fuze-os"
+mount --bind -o ro "$(cd -P "$repo/build/.." && pwd)" "$rootfs/srv/fuze-os"
+# Fuze itself goes in through the installer users run: every image build tests it.
+"$repo/install/run" --root "$rootfs" --repo file:///srv/fuze-os/build/repo --unsigned
+umount "$rootfs/srv/fuze-os"
+if (( app )); then
+  # The local package snapshot remains usable after the app has moved or been replaced.
+  install -d "$rootfs/var/cache/fuze/repo"
+  cp -a "$repo/build/repo/." "$rootfs/var/cache/fuze/repo/"
+  sed -i 's|file:///srv/fuze-os/build/repo|file:///var/cache/fuze/repo|' "$rootfs/etc/pacman.conf"
+  # QEMU boots the external kernel; its disk's modules must stay at the same version.
+  sed -i "s/^\[options\]$/&\nIgnorePkg = $kernel_package/" "$rootfs/etc/pacman.conf"
+  rm -r "$rootfs/var/cache/pacman/pkg"
+  install -d "$rootfs/var/cache/pacman/pkg"
+fi
+
+cp "$rootfs/boot/$kernel" "$rootfs/boot/initramfs-linux.img" "$out/"
+chmod 644 "$out/initramfs-linux.img"
+umount -R "$rootfs"
+(( app )) || trap - EXIT
+
+if (( app )); then
+  rm -f "$raw"
+  touch "$raw"
+  # A compressed scratch file avoids filling the Mac with a second uncompressed Linux disk.
+  if [[ $(findmnt -no FSTYPE -T "$raw") == btrfs ]]; then
+    chattr -C "$raw"
+    chattr +c "$raw"
+  fi
+  truncate -s "$size" "$raw"
+  mkfs.ext4 -q -L root -d "$rootfs" "$raw"
+  rm -r "$rootfs"
+fi
+conversion_options=(-O qcow2)
+(( !app )) || conversion_options+=(-c)
+qemu-img convert "${conversion_options[@]}" "$raw" "$out/base.qcow2.tmp"
+mv "$out/base.qcow2.tmp" "$out/base.qcow2"
+rm -f "$raw"
+if (( app )); then
+  [[ ! -d $destination ]] || rm -r "$destination"
+  mv "$staging" "$destination"
+  out=$destination
+fi
+echo "Image ready in $out"

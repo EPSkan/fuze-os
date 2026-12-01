@@ -1,0 +1,4 @@
+# A short press on the power key, on a computer (a VM leaves the key to its host): "suspend" locks,
+# then puts the computer to sleep, "nothing" leaves it awake. Screens off, or just after waking,
+# the key only turns the screens on.
+key = "suspend"

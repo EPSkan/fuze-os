@@ -1,0 +1,4 @@
+#%PAM-1.0
+# The Fuze lock screen checks the user's password like a login does, lockout rules included.
+auth      include   system-auth
+account   include   system-auth

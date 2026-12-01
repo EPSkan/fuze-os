@@ -1,0 +1,62 @@
+[
+  {
+    "case": "an exact id",
+    "apps": [{ "id": "foot" }],
+    "window": "foot",
+    "expected": "foot"
+  },
+  {
+    "case": "a declared class",
+    "apps": [{ "id": "spotify-launcher", "class": "brave-open.spotify.com__-Default" }],
+    "window": "brave-open.spotify.com__-Default",
+    "expected": "spotify-launcher"
+  },
+  {
+    "case": "a declared class, in another case",
+    "apps": [{ "id": "brave-browser", "class": "brave-browser" }, { "id": "foot" }],
+    "window": "Brave-browser",
+    "expected": "brave-browser"
+  },
+  {
+    "case": "an id that declares no class, in another case",
+    "apps": [{ "id": "org.gnome.Nautilus" }],
+    "window": "org.gnome.nautilus",
+    "expected": "org.gnome.Nautilus"
+  },
+  {
+    "case": "the exact id before a class another app declares",
+    "apps": [{ "id": "editor" }, { "id": "org.two.Editor", "class": "editor" }],
+    "window": "editor",
+    "expected": "editor"
+  },
+  {
+    "case": "two apps on one class",
+    "apps": [{ "id": "org.one.Editor", "class": "editor" }, { "id": "org.two.Editor", "class": "editor" }],
+    "window": "Editor",
+    "expected": null
+  },
+  {
+    "case": "an id in another case, when its app declares another class",
+    "apps": [{ "id": "org.one.Editor", "class": "editor" }, { "id": "org.two.Editor", "class": "editor" }],
+    "window": "org.one.editor",
+    "expected": null
+  },
+  {
+    "case": "StartupWMClass outside [Desktop Entry]",
+    "apps": [{ "id": "foot", "elsewhere": "footclient" }],
+    "window": "footclient",
+    "expected": null
+  },
+  {
+    "case": "a suffix of an id",
+    "apps": [{ "id": "org.gnome.Nautilus" }],
+    "window": "nautilus",
+    "expected": null
+  },
+  {
+    "case": "no class",
+    "apps": [{ "id": "foot" }],
+    "window": "",
+    "expected": null
+  }
+]

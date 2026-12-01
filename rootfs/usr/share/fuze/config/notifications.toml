@@ -1,0 +1,4 @@
+# Seconds a notification stays in the island. Critical ones stay until dismissed.
+timeout = 5
+# Hold notifications in the history without showing them; critical ones still show.
+do_not_disturb = false

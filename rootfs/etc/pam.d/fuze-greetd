@@ -1,0 +1,13 @@
+#%PAM-1.0
+# A greetd login, as greetd's own service, that also unlocks the login keyring with the password
+# just typed: Brave and every libsecret app find their secrets without a second prompt.
+# Right after boot, the disk password left in the kernel keyring stands in for the typed one, and
+# pam_unix still checks it (ADR 0055).
+auth       optional     pam_systemd_loadkey.so
+auth       required     pam_securetty.so
+auth       requisite    pam_nologin.so
+auth       include      system-local-login
+auth       optional     pam_gnome_keyring.so
+account    include      system-local-login
+session    include      system-local-login
+session    optional     pam_gnome_keyring.so auto_start

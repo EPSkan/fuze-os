@@ -1,0 +1,35 @@
+#!/bin/bash
+# summary: Screenshot of an area, the window or the screen in focus, saved in Pictures/Screenshots and copied.
+set -euo pipefail
+
+dir=${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots
+mkdir -p "$dir"
+file=$dir/$(date +%Y-%m-%d_%H-%M-%S-%3N).png
+
+case ${1:-} in
+  area)
+    # The shortcut again while picking cancels, as Escape does: each press would otherwise stack
+    # one more selection layer over the screen.
+    pkill -x slurp && exit 0
+    # Without -b, slurp veils every screen in white, also the ones nobody is picking on.
+    geometry=$(slurp -d -b 00000000) || exit 0
+    grim -g "$geometry" "$file"
+    ;;
+  window)
+    # `at: 12,60` and `size: 1258,1362` -> "12,60 1258x1362"
+    geometry=$(hyprctl activewindow | awk '$1 == "at:" { at = $2 } $1 == "size:" { sub(",", "x", $2); size = $2 } END { if (at) print at, size }')
+    [[ -n $geometry ]] || exit 0
+    grim -g "$geometry" "$file"
+    ;;
+  screen)
+    # `workspace ID 16 (16) on monitor Virtual-1:`
+    output=$(hyprctl activeworkspace | awk 'NR == 1 { sub(":$", "", $NF); print $NF }')
+    grim -o "$output" "$file"
+    ;;
+  *)
+    fuze i18n tr "Usage: fuze-screenshot area|window|screen" >&2
+    exit 2
+    ;;
+esac
+wl-copy --type image/png < "$file"
+fuze sound play screenshot

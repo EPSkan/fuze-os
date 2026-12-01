@@ -1,0 +1,16 @@
+pkgname=fuze-contacts
+pkgver() { sed -n 's/^version = "\(.*\)"/\1/p' "$_src/settings/Cargo.toml" | head -n1; }
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Contacts synchronized with connected Google and iCloud accounts"
+arch=(aarch64 x86_64)
+license=(PolyForm-Noncommercial-1.0.0)
+depends=(fuze gtk4 libadwaita)
+options=(!debug)
+_src=${FUZE_SRC:-$startdir/../..}
+
+package() {
+  install -Dm755 "$_src/target/cargo-release/release/fuze-contacts" "$pkgdir/usr/bin/fuze-contacts"
+  install -Dm644 "$_src/packaging/fuze-contacts/be.fuze.Contacts.desktop" "$pkgdir/usr/share/applications/be.fuze.Contacts.desktop"
+  FUZE_PATH="$_src/rootfs/usr/share/fuze" "$_src/target/cargo-release/release/fuze" i18n files "$pkgdir"
+}

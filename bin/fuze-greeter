@@ -1,0 +1,19 @@
+#!/bin/bash
+# summary: The login screen: a minimal Hyprland running the Fuze greeter, started by greetd as user greeter.
+set -euo pipefail
+
+# greetd starts this outside any systemd user session: read the one definition of FUZE_PATH.
+set -a
+# shellcheck source=/dev/null  # installed by the package, absent from the checkout
+. /usr/lib/environment.d/50-fuze.conf
+set +a
+# Once a boot, before any compositor: right after the disk password PAM needs no question
+# (ADR 0055), and the session opens straight over the boot screen's last frame.
+mark=/run/fuze-greeter/boot
+if [[ ! -e $mark ]]; then
+  : >"$mark"
+  fuze session open 2>&1 | systemd-cat --identifier=fuze-greeter && exit 0
+fi
+# Into the journal, never onto the console: what Hyprland prints (its logo, its log) would show on
+# the screen before the login screen draws and after it quits.
+exec systemd-cat --identifier=fuze-greeter start-hyprland -- --config "$FUZE_PATH/greeter/hyprland.lua"

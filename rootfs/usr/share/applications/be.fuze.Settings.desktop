@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Appearance, keyboard, mouse, windows and shortcuts
+Icon=be.fuze.Settings
+Exec=fuze-settings
+Categories=Settings;
+Keywords=preferences;configuration;settings;
+StartupNotify=true

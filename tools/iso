@@ -1,0 +1,38 @@
+#!/bin/bash
+# summary: Build the x86_64 installer ISO with archiso (ADR 0049): tools/iso <signed-repo-dir> <repo-key.asc> <https-update-url>.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+if (( $# != 3 )); then
+  echo "usage: tools/iso <signed-repo-dir> <repo-key.asc> <https-update-url>" >&2
+  exit 1
+fi
+packages=$(cd -- "$1" && pwd)
+key=$2
+update=$3
+# archiso builds for the machine it runs on; the Mac's build machine is aarch64.
+if [[ $(uname -m) != x86_64 ]] || (( EUID != 0 )) || ! command -v mkarchiso >/dev/null; then
+  echo "tools/iso: run as root on an x86_64 Arch Linux with archiso installed" >&2
+  exit 1
+fi
+[[ $update == https://* ]] || { echo "tools/iso: updates come from a signed HTTPS repository" >&2; exit 1; }
+
+# shellcheck source=packaging/lists.sh
+source "$repo/packaging/lists.sh"
+work=$(mktemp -d /var/tmp/fuze-iso.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+profile=$work/profile
+cp -a "$repo/packaging/iso" "$profile"
+read_list "$repo/packaging/packages.installer" >> "$profile/packages.x86_64"
+# One repository holds every package, Arch's and ours, as the installer expects: the host must
+# trust its key too.
+printf '[options]\nArchitecture = x86_64\nSigLevel = Required DatabaseOptional\n[fuze]\nServer = file://%s\n' \
+  "$packages" > "$profile/pacman.conf"
+mkdir -p "$profile/airootfs/srv/fuze-os"
+# What is committed, as a machine installed from the key gets it.
+git -C "$repo" archive HEAD | tar -x -C "$profile/airootfs/srv/fuze-os"
+cp -a "$packages" "$profile/airootfs/srv/repo"
+install -m644 "$key" "$profile/airootfs/srv/repo.asc"
+echo "$update" > "$profile/airootfs/srv/update-repo"
+mkdir -p "$repo/build/iso"
+mkarchiso -v -w "$work/build" -o "$repo/build/iso" "$profile"

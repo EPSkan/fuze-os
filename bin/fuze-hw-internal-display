@@ -1,0 +1,13 @@
+#!/bin/bash
+# summary: Print the computer's own screens that are connected (eDP, LVDS, DSI); exit 1 when none.
+set -euo pipefail
+
+found=1
+for connector in /sys/class/drm/card*-*; do
+  name=${connector#*/card}
+  name=${name#*-}
+  [[ $name =~ ^(eDP|LVDS|DSI)- && -e $connector/status && $(<"$connector/status") == connected ]] || continue
+  echo "$name"
+  found=0
+done
+exit "$found"

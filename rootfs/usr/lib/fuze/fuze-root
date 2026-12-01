@@ -1,0 +1,32 @@
+#!/bin/bash
+# summary: The few changes to the whole system the desktop makes as root, through pkexec (be.fuze.root).
+# Each action checks its input: pkexec runs this as root for whoever an administrator approved.
+set -euo pipefail
+
+case ${1:-} in
+  locale)
+    # Only an exact entry from glibc is allowed, including script modifiers.
+    locale=${2:-}
+    if [[ -z $locale || $locale == *[[:space:]]* ]] || ! grep -Fqx -- "${locale} UTF-8" /usr/share/i18n/SUPPORTED; then
+      fuze i18n tr "Unknown regional format '{locale}'" "locale=$locale" >&2
+      exit 2
+    fi
+    grep -Fqx -- "${locale} UTF-8" /etc/locale.gen || echo "${locale} UTF-8" >>/etc/locale.gen
+    locale-gen >/dev/null
+    ;;
+  apps-install | apps-remove)
+    # Only the packages the system's catalog lists for the app, never a name passed in: pkexec
+    # clears the environment, so fuze reads /usr/share/fuze, not a catalog of the caller's.
+    packages=$(fuze apps packages "${2:-}") || exit 2
+    mapfile -t packages <<<"$packages"
+    if [[ $1 == apps-install ]]; then
+      pacman -S --needed --noconfirm "${packages[@]}"
+    else
+      pacman -Rns --noconfirm "${packages[@]}"
+    fi
+    ;;
+  *)
+    fuze i18n tr "Usage: fuze-root locale <locale> | apps-install <app> | apps-remove <app>" >&2
+    exit 2
+    ;;
+esac

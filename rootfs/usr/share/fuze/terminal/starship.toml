@@ -1,0 +1,56 @@
+# The prompt of fish in the terminal (ADR 0019). Colors are terminal color names, never values:
+# they follow the theme's terminal palette (ansi_*), in dark and light. Icons are the desktop's
+# own (glyphs.js), from the Fuze Icons font: packaging puts each icon's character
+# where its name is written in braces.
+# A user's own ~/.config/starship.toml wins.
+
+"$schema" = "https://starship.rs/config-schema.json"
+add_newline = false
+format = "$directory$git_branch$git_commit$git_state$git_status$cmd_duration$character"
+
+[directory]
+style = "bright-white"
+format = "[{icon:folder} $path]($style) "
+truncation_length = 3
+truncate_to_repo = true
+
+[git_branch]
+symbol = "{icon:git-branch} "
+style = "bright-black"
+format = "[$symbol$branch]($style) "
+only_attached = true
+
+[git_commit]
+style = "bright-black"
+format = "[$hash]($style) "
+
+[git_state]
+style = "white"
+format = "[$state( $progress_current/$progress_total)]($style) "
+
+# Each icon ends with a space: it takes two cells, and Ghostty only gives it the second when
+# that one is empty.
+[git_status]
+style = "white"
+format = "[$all_status$index_typechanged$ahead_behind]($style)"
+modified = "{icon:pencil} ${count} "
+staged = "{icon:check} ${count} "
+untracked = "{icon:plus} ${count} "
+stashed = "{icon:archive} ${count} "
+conflicted = "{icon:warning} ${count} "
+deleted = "{icon:trash} ${count} "
+renamed = "{icon:arrow-right} ${count} "
+typechanged = "{icon:document} ${count} "
+index_typechanged = "{icon:document} ${count} "
+ahead = "{icon:arrow-up} ${count} "
+behind = "{icon:arrow-down} ${count} "
+diverged = "{icon:arrow-down} ${behind_count} {icon:arrow-up} ${ahead_count} "
+
+[cmd_duration]
+min_time = 2000
+style = "bright-black"
+format = "[$duration]($style) "
+
+[character]
+success_symbol = "[❯](bright-white)"
+error_symbol = "[❯](bright-black)"
