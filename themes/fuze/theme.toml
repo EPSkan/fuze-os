@@ -348,14 +348,13 @@ lengths_at = 13
 # most comfortable on a 27" 1440p screen.
 mono_scale = 1.154
 
-# The type ramp, as macOS's text styles at body 13: 26, 22, 17, 15, 13, 13, 12,
-# 11, 10. Use a name, never `size - 2`.
+# The type ramp, as macOS's text styles at body 13: 26, 22, 17, 15, 13, 12, 11,
+# 10. Use a name, never `size - 2`.
 [font.scale]
 large_title = 2.0
 title1 = 1.692
 title2 = 1.308
 title3 = 1.154
-headline = 1.0
 body = 1.0
 callout = 0.923
 subheadline = 0.846
