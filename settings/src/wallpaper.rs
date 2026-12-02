@@ -381,10 +381,8 @@ fn remove_menu(
 }
 
 fn choose(page: &adw::PreferencesPage, context: &Rc<Context>) {
-    let over = page.clone();
-    let (page, context) = (page.clone(), context.clone());
     crate::controls::pick_file(
-        &over,
+        page,
         &tr("Choose a picture or a video"),
         (
             &tr("Pictures and videos"),
@@ -399,14 +397,17 @@ fn choose(page: &adw::PreferencesPage, context: &Rc<Context>) {
             ],
         ),
         None,
-        move |path| {
-            let place = target();
-            // A video is copied and gets its still: seconds, off the main thread.
-            crate::run_with(&page, &context, move |fuze| {
-                let copy = fuze.text(&["wallpaper", "add", &path.to_string_lossy()])?;
-                let args = set_args(&place, &copy);
-                fuze.call(&args.iter().map(String::as_str).collect::<Vec<_>>())
-            });
+        {
+            let (page, context) = (page.clone(), context.clone());
+            move |path| {
+                let place = target();
+                // A video is copied and gets its still: seconds, off the main thread.
+                crate::run_with(&page, &context, move |fuze| {
+                    let copy = fuze.text(&["wallpaper", "add", &path.to_string_lossy()])?;
+                    let args = set_args(&place, &copy);
+                    fuze.call(&args.iter().map(String::as_str).collect::<Vec<_>>())
+                });
+            }
         },
     );
 }
