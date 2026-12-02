@@ -11,6 +11,7 @@ export PATH="$scratch/bin:$PATH"
 cat > "$scratch/bin/makepkg" <<'MOCK'
 #!/bin/bash
 set -euo pipefail
+[[ -z ${GIT_INDEX_FILE:-} ]]
 mkdir -p "$BUILDDIR"
 [[ ! -f $BUILDDIR/owner ]] || [[ $(cat "$BUILDDIR/owner") == "$PKGDEST" ]]
 echo "$PKGDEST" > "$BUILDDIR/owner"
@@ -40,7 +41,7 @@ pkgrel=10
 arch=(any)
 _src=${FUZE_SRC:-$startdir/../..}
 RECIPE
-  bash "$repo/tools/package" >/dev/null
+  GIT_INDEX_FILE=$scratch/index bash "$repo/tools/package" >/dev/null
   for package in fuze example; do
     [[ $(bsdtar -xOf "$repo/build/repo/fuze.db.tar.gz" "$package-1-10/desc") == *$'%VERSION%\n1-10'* ]] || fail "package index: an older archive replaced the newest revision"
   done

@@ -1,6 +1,9 @@
 #!/bin/bash
 # summary: Build the fuze package in the build machine (tools/machine) and index it in build/repo, a local pacman repository.
 set -euo pipefail
+# makepkg fetches sources with git: run from a commit hook, they would land in the index being committed.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 out=$repo/build/repo
