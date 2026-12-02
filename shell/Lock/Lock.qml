@@ -247,42 +247,30 @@ Scope {
 
   // A monitor enabled or retimed after creation never fires: each delay gets a fresh one, built
   // again whenever the setting changes (Variants recreates its delegate per model value).
-  Variants {
-    model: root.lockAfter > 0 ? [root.lockAfter] : []
+  component IdleAfter: Variants {
+    id: after
+
+    required property int delay
+    signal turned(bool idle)
+
+    model: delay > 0 ? [delay] : []
 
     IdleMonitor {
       required property int modelData
 
       timeout: modelData
-      onIsIdleChanged: isIdle ? root.idle(true) : root.active()
+      onIsIdleChanged: after.turned(isIdle)
     }
   }
 
-  Variants {
-    model: root.screenOffAfter > 0 ? [root.screenOffAfter] : []
-
-    IdleMonitor {
-      required property int modelData
-
-      timeout: modelData
-      onIsIdleChanged: isIdle ? root.idle(false) : root.active()
-    }
-  }
+  IdleAfter { delay: root.lockAfter; onTurned: idle => idle ? root.idle(true) : root.active() }
+  IdleAfter { delay: root.screenOffAfter; onTurned: idle => idle ? root.idle(false) : root.active() }
 
   Process { running: true; command: ["fuze-hw-virtual"]; onExited: code => root.virtual = code === 0 }
 
   // Plugging in or out to another delay counts afresh, on a new monitor (ADR 0053). An app holding
   // an idle inhibitor (a video playing) keeps the computer awake.
-  Variants {
-    model: root.sleepAfter > 0 ? [root.sleepAfter] : []
-
-    IdleMonitor {
-      required property int modelData
-
-      timeout: modelData
-      onIsIdleChanged: if (isIdle) Quickshell.execDetached(["fuze", "session", "suspend"])
-    }
-  }
+  IdleAfter { delay: root.sleepAfter; onTurned: idle => { if (idle) Quickshell.execDetached(["fuze", "session", "suspend"]) } }
 
   IpcHandler {
     target: "lock"
