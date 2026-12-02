@@ -124,6 +124,35 @@ fn uefi_boot() -> Result<bool> {
     }
 }
 
+fn check_repository(repository: &str) -> Result {
+    if !repository.starts_with("https://") && !repository.starts_with("file:///")
+        || repository.contains(['\n', '\r'])
+    {
+        return Err(tr("use a signed HTTPS or local package repository").into());
+    }
+    Ok(())
+}
+
+fn check_update_repo(update_repo: &str) -> Result {
+    if !update_repo.starts_with("https://") || update_repo.contains(['\n', '\r']) {
+        return Err(tr("installed updates require a signed HTTPS repository").into());
+    }
+    Ok(())
+}
+
+fn login_taken(login: &str) -> Result<bool> {
+    match Command::new("getent")
+        .args(["passwd", login])
+        .output()?
+        .status
+        .code()
+    {
+        Some(2) => Ok(false),
+        Some(0) => Ok(true),
+        _ => Err(tr("account lookup failed").into()),
+    }
+}
+
 fn read_disks() -> Result<Json> {
     let output = Command::new("lsblk")
         .args([
