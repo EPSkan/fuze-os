@@ -39,9 +39,10 @@ fn value<'a>(properties: &'a [Property], name: &str) -> &'a str {
         .map_or("", |p| p.2.as_str())
 }
 fn date(property: &Property) -> Result<(String, bool)> {
-    let raw = Some(property.2.as_str())
-        .filter(|raw| !raw.is_empty())
-        .ok_or_else(|| tr("An event has an empty date"))?;
+    let raw = property.2.as_str();
+    if raw.is_empty() {
+        return Err(tr("An event has an empty date").into());
+    }
     if property
         .1
         .iter()

@@ -41,7 +41,7 @@ fn escape(raw: &str) -> String {
 }
 fn lines(raw: &str) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
-    for line in raw.lines() {
+    for line in raw.lines().filter(|line| !line.is_empty()) {
         if (line.starts_with(' ') || line.starts_with('\t')) && !lines.is_empty() {
             lines
                 .last_mut()
@@ -57,7 +57,7 @@ fn lines(raw: &str) -> Vec<String> {
 /// components nested in it (alarms). A quoted parameter value may hold `:` and `;`.
 pub fn components(raw: &str, kind: &str) -> Result<Vec<Vec<Property>>> {
     let (mut found, mut current, mut depth) = (Vec::new(), None::<Vec<Property>>, 0);
-    for line in lines(raw).into_iter().filter(|line| !line.is_empty()) {
+    for line in lines(raw) {
         let (mut quoted, mut fields) = (false, vec![String::new()]);
         let value = line
             .char_indices()
@@ -76,14 +76,21 @@ pub fn components(raw: &str, kind: &str) -> Result<Vec<Vec<Property>>> {
             })
             .ok_or_else(|| tr("Invalid calendar or contact line"))?;
         let name = fields.remove(0);
-        match (name.as_str(), &mut current) {
-            ("BEGIN", None) if value == kind => current = Some(Vec::new()),
-            ("BEGIN", Some(_)) => depth += 1,
-            ("END", Some(_)) if depth > 0 => depth -= 1,
-            ("END", Some(_)) => found.extend(current.take()),
-            (_, Some(properties)) if depth == 0 => properties.push((name, fields, value)),
+        let (begin, end) = (
+            name.eq_ignore_ascii_case("BEGIN"),
+            name.eq_ignore_ascii_case("END"),
+        );
+        match &mut current {
+            None if begin && value.eq_ignore_ascii_case(kind) => current = Some(Vec::new()),
+            Some(_) if begin => depth += 1,
+            Some(_) if end && depth > 0 => depth -= 1,
+            Some(_) if end => found.extend(current.take()),
+            Some(properties) if depth == 0 => properties.push((name, fields, value)),
             _ => {}
         }
+    }
+    if current.is_some() {
+        return Err(tr("Invalid calendar or contact line").into());
     }
     Ok(found)
 }
@@ -172,5 +179,19 @@ mod tests {
         assert_eq!(parsed["email"], "jane@example.test");
         assert_eq!(parsed["phone"], "+32 470");
         assert!(contact("a", "v1", "BEGIN:VCARD\r\nFN\r\nEND:VCARD\r\n", "b").is_err());
+    }
+    #[test]
+    fn an_unended_component_is_an_error() {
+        assert!(components("BEGIN:VCARD\r\nFN:Jane\r\n", "VCARD").is_err());
+    }
+    #[test]
+    fn component_delimiters_ignore_case() {
+        let found = components("begin:vcard\r\nFN:Jane\r\nEnd:VCard\r\n", "VCARD").unwrap();
+        assert_eq!(found.len(), 1);
+    }
+    #[test]
+    fn blank_lines_are_skipped_before_unfolding() {
+        let raw = "BEGIN:VCARD\r\nFN:Jane\r\n\r\n Doe\r\nEND:VCARD\r\n";
+        assert_eq!(contact("a", "v1", raw, "b").unwrap()["name"], "JaneDoe");
     }
 }
