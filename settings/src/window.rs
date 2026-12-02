@@ -475,7 +475,7 @@ fn dialog(entry: &'static Entry, context: &Rc<Context>) -> adw::Dialog {
 /// show it. Every page does it each time it shows, and after a command it ran (`crate::run`).
 pub fn refresh(page: &adw::PreferencesPage, context: &Rc<Context>) {
     let entry = entry(&page.widget_name());
-    crate::clear(page);
+    crate::rows::clear(page);
     context.reload();
     match entry.content {
         Content::Rows => crate::build_page(page, pages::page(entry.id).groups, context),

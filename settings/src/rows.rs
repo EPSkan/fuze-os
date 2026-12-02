@@ -74,3 +74,22 @@ pub fn connection(connected: bool) -> String {
 pub fn searching() -> adw::ActionRow {
     plain(&tr("Searching…"), None)
 }
+
+/// Empty a page built from the system, before filling it again with what is there now.
+pub fn clear(page: &adw::PreferencesPage) {
+    fn collect(child: Option<gtk::Widget>, groups: &mut Vec<adw::PreferencesGroup>) {
+        let mut child = child;
+        while let Some(current) = child {
+            match current.clone().downcast::<adw::PreferencesGroup>() {
+                Ok(group) => groups.push(group),
+                Err(other) => collect(other.first_child(), groups),
+            }
+            child = current.next_sibling();
+        }
+    }
+    let mut groups = Vec::new();
+    collect(page.first_child(), &mut groups);
+    for group in groups {
+        page.remove(&group);
+    }
+}
