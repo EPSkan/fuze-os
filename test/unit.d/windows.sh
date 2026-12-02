@@ -2,9 +2,6 @@
 # Minimized windows return to their original workspace, including after a config reload.
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../lib.sh"
-if ! command -v lua >/dev/null; then
-  in_build_machine "${BASH_SOURCE[0]}"
-fi
 need_tools lua
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
