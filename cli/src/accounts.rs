@@ -68,10 +68,7 @@ pub enum CalendarAction {
 #[derive(Subcommand)]
 pub enum ContactsAction {
     Install,
-    List {
-        #[arg(long)]
-        account: Option<String>,
-    },
+    List,
     Save {
         account: String,
         #[arg(long)]
