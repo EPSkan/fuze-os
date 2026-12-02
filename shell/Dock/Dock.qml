@@ -376,8 +376,6 @@ PanelWindow {
     readonly property Item slot: window.hovered >= 0 && !reorder.active && !menu.visible ? repeater.itemAt(window.hovered) : null
     readonly property real away: window.look.gap + window.iconSize * window.config.magnification
 
-    tokens: window.tokens
-    look: window.look
     settle: window.settle
     curve: window.curve
     vertical: window.vertical
@@ -441,8 +439,6 @@ PanelWindow {
   DockMenu {
     id: menu
 
-    tokens: window.tokens
-    look: window.look
     maxHeight: window.headroom - window.look.gap
     edge: window.edge
     dockBody: body

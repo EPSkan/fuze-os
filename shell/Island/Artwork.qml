@@ -7,7 +7,7 @@ import qs.Commons
 ClippingRectangle {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   required property string source
   required property real size
 

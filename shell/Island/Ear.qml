@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import qs.Commons
 
 // The curve that joins the screen's top edge to a flank of the island, so the island reads as
 // cut from the edge rather than stuck under it. Placed against the left flank; mirrored, against
@@ -7,7 +8,7 @@ import QtQuick.Shapes
 Shape {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   required property color fill
   property bool mirrored: false
   readonly property real side: tokens.island.ear

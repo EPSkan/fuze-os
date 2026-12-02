@@ -52,8 +52,8 @@ ShellRoot {
   FloatingWindow {
     implicitWidth: 900
     implicitHeight: 900
-    CalendarView { id: first; tokens: Settings.theme }
-    Loader { id: second; x: 450; sourceComponent: CalendarView { tokens: Settings.theme } }
+    CalendarView { id: first }
+    Loader { id: second; x: 450; sourceComponent: CalendarView {} }
     Timer {
       interval: 100
       repeat: true
@@ -102,7 +102,7 @@ ShellRoot {
       screen: modelData
       implicitWidth: 450
       implicitHeight: 900
-      CalendarView { tokens: Settings.theme }
+      CalendarView {}
     }
   }
   Process { id: unplug; command: ["hyprctl", "output", "remove", "FUZE-ACCOUNTS"] }

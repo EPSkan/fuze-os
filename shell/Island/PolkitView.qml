@@ -7,7 +7,7 @@ import qs.Commons
 Item {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   readonly property var flow: Polkit.flow
   readonly property real line: tokens.island.height - tokens.island.padding
   // Kept once the request is over, as the view fades out: the words stay as they were. Set by

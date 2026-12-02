@@ -11,9 +11,9 @@ ShellRoot {
   FloatingWindow {
     implicitWidth: 400
     implicitHeight: 400
-    Toggle { id: toggle; tokens: Settings.theme }
+    Toggle { id: toggle }
     Icon { id: battery; x: 50; name: "battery-full"; color: "#ffffff" }
-    CalendarView { id: calendar; y: 40; tokens: Settings.theme }
+    CalendarView { id: calendar; y: 40 }
     Timer {
       interval: 100
       running: Settings.ready

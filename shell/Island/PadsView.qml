@@ -9,7 +9,7 @@ import "model.js" as Model
 Row {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   required property string openPad
 
   spacing: tokens.island.gap / 2
@@ -25,7 +25,6 @@ Row {
       required property var modelData
 
       anchors.verticalCenter: parent.verticalCenter
-      tokens: root.tokens
       checked: modelData.active
       image: AppIcons.forApp([modelData.app])
       text: I18n.applicationName(modelData.app, DesktopEntries.byId(modelData.app)?.name ?? modelData.name)

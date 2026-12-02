@@ -7,7 +7,7 @@ import qs.Commons
 Column {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   property real screenHeight: 0
   property var expanded: ({})
   signal done()
@@ -31,7 +31,6 @@ Column {
       TextButton {
         anchors.verticalCenter: parent.verticalCenter
         visible: Notifications.history.length > 0
-        tokens: root.tokens
         text: I18n.tr("Clear all")
         onClicked: Notifications.clear()
       }
@@ -45,7 +44,6 @@ Column {
 
       Toggle {
         anchors.verticalCenter: parent.verticalCenter
-        tokens: root.tokens
         checked: Notifications.doNotDisturb
         onToggled: Notifications.setDoNotDisturb(!Notifications.doNotDisturb)
       }
@@ -105,7 +103,6 @@ Column {
 
               width: group.width
               visible: group.open || index === 0
-              tokens: root.tokens
               notification: modelData.notification
               showApp: index === 0
             }

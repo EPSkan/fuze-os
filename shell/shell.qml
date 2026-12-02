@@ -75,16 +75,13 @@ ShellRoot {
       required property var modelData
 
       screen: modelData
-      tokens: Settings.theme
     }
   }
 
   LazyLoader {
     active: (Settings.ready && I18n.ready)
 
-    Lock {
-      tokens: Settings.theme
-    }
+    Lock {}
   }
 
   // `fuze config set` calls this so the shell follows settings and theme changes.

@@ -20,7 +20,6 @@ ShellRoot {
 
     Workspaces {
       id: dots
-      tokens: Settings.theme
       monitor: Hyprland.focusedMonitor
     }
   }

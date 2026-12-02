@@ -6,7 +6,7 @@ import qs.Commons
 Row {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   readonly property real line: tokens.island.search_width - 2 * tokens.island.padding
   readonly property bool known: Activity.done >= 0
 
@@ -25,7 +25,6 @@ Row {
     anchors.verticalCenter: parent.verticalCenter
     visible: root.known
     width: root.line - title.width - cancel.width - 2 * root.spacing
-    tokens: root.tokens
     interactive: false
     value: Activity.done
   }
@@ -35,7 +34,6 @@ Row {
 
     anchors.verticalCenter: parent.verticalCenter
     visible: root.known
-    tokens: root.tokens
     icon: "close"
     iconSize: root.tokens.icon.small
     onClicked: Activity.cancel()

@@ -15,7 +15,7 @@ import "../Commons/screens.js" as Screens
 Scope {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
 
   property bool locked: false
   // Accepted: the lock fades out onto the desktop, drawn under it (session.lua), then unlocks.
@@ -159,7 +159,6 @@ Scope {
       LoginScreen {
         id: screen
 
-        tokens: root.tokens
         prompt: Window.active
         output: Screens.identity(surface.screen?.name ?? "", Hyprland.monitors.values)
         name: Accounts.me?.name ?? ""

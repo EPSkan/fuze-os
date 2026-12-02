@@ -16,7 +16,7 @@ Item {
   LayoutMirroring.enabled: I18n.rtl
   LayoutMirroring.childrenInherit: true
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   // The screen it covers, { name, description }: a screen can have its own wallpaper.
   property var output: ({ name: "", description: "" })
   // The name and the password field; a screen beside the one that asks shows only the time.
@@ -66,7 +66,6 @@ Item {
 
   // Always a picture, blurred as on a Mac, so the white glass reads the same everywhere.
   WallpaperView {
-    tokens: root.tokens
     file: Choice.lockFile(root.appearance, Settings.all.lock ?? {}, root.output, `${Quickshell.env("FUZE_PATH")}/wallpapers/${root.look.picture}`, `${Quickshell.env("FUZE_PATH")}/wallpapers`)
     fit: root.appearance.wallpaper_fit ?? "fill"
     playing: false
@@ -152,7 +151,6 @@ Item {
     Avatar {
       anchors.horizontalCenter: parent.horizontalCenter
       visible: root.picture !== ""
-      tokens: root.tokens
       name: root.name
       picture: root.picture
     }
@@ -238,7 +236,6 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: (parent.height - height) / 2
         anchors.verticalCenter: parent.verticalCenter
-        tokens: root.tokens
         icon: "arrow-right"
         opacity: field.input.text && !root.busy ? 1 : 0
         active: field.input.text !== "" && !root.busy

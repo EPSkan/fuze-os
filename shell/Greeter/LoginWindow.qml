@@ -11,7 +11,7 @@ import qs.Commons
 PanelWindow {
   id: window
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
 
   readonly property var users: Accounts.list
   property int selected: 0
@@ -97,7 +97,6 @@ PanelWindow {
   LoginScreen {
     id: screen
 
-    tokens: window.tokens
     opacity: presence
     output: ({ name: window.screen?.name ?? "", description: "" })
     name: window.user?.name ?? ""
@@ -140,7 +139,6 @@ PanelWindow {
           spacing: window.tokens.island.gap
 
           Avatar {
-            tokens: window.tokens
             size: window.tokens.lock.picker_avatar
             name: account.modelData.name
             picture: account.modelData.avatar

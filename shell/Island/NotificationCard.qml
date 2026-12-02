@@ -6,7 +6,7 @@ import qs.Commons
 Column {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   required property var notification
   property bool showApp: true
   // Dismissed, it fades out and folds up before it leaves the history: the cards under it slide
@@ -58,7 +58,6 @@ Column {
       id: dismiss
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      tokens: root.tokens
       icon: "close"
       iconSize: root.tokens.icon.small
       onClicked: {
@@ -111,7 +110,6 @@ Column {
       TextButton {
         required property var modelData
 
-        tokens: root.tokens
         text: modelData.text
         onClicked: modelData.invoke()
       }
@@ -138,7 +136,6 @@ Column {
       id: send
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      tokens: root.tokens
       icon: "send"
       active: reply.input.text !== ""
       onClicked: reply.submit()

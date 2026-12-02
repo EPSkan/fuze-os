@@ -7,7 +7,7 @@ import "model.js" as Model
 Item {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   property real value: 0
   property bool interactive: true
   property real thickness: tokens.slider.height

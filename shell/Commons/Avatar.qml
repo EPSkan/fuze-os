@@ -5,7 +5,7 @@ import Quickshell.Widgets
 ClippingRectangle {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   property string name: ""
   property string picture: ""
   property real size: tokens.lock.avatar

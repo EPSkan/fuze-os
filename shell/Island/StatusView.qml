@@ -7,7 +7,7 @@ import "../Commons/clock.js" as Clock
 SwapText {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   readonly property date now: clock.date
   readonly property string format: Settings.all.datetime?.clock ?? "24h"
   readonly property string meridiem: Clock.meridiem(now.getHours(), format)

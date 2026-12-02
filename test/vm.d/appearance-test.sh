@@ -75,7 +75,6 @@ ShellRoot {
 
     Toggle {
       id: toggle
-      tokens: Settings.theme
       checked: true
     }
   }

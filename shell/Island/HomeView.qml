@@ -11,7 +11,7 @@ import "status.js" as Status
 FocusScope {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
   // "home", "launcher" or "clipboard".
   required property string mode
   property alias query: field.query
@@ -52,7 +52,6 @@ FocusScope {
         anchors.top: parent.top
         anchors.topMargin: (field.fieldHeight - height) / 2
         visible: root.mode === "clipboard"
-        tokens: root.tokens
         icon: "arrow-right"
         rotation: 180
         onClicked: root.back()
@@ -62,7 +61,6 @@ FocusScope {
         id: field
 
         width: column.width - (leave.visible ? leave.width + parent.spacing : 0)
-        tokens: root.tokens
         unit: root.tokens.island.height / 64
         focus: true
         room: root.room - fieldHeight - column.topPadding - column.bottomPadding
@@ -88,7 +86,6 @@ FocusScope {
 
         MediaView {
           width: parent.width
-          tokens: root.tokens
         }
       }
 
@@ -111,7 +108,6 @@ FocusScope {
 
               IconButton {
                 required property var modelData
-                tokens: root.tokens
                 icon: modelData.icon
                 disc: true
                 on: modelData.lit
@@ -138,7 +134,6 @@ FocusScope {
             Slider {
               anchors.verticalCenter: parent.verticalCenter
               width: parent.width - speaker.width - parent.spacing
-              tokens: root.tokens
               value: Osd.sink?.audio?.muted ? 0 : Math.min(1, Osd.sink?.audio?.volume ?? 0)
               onMoved: value => Osd.setVolume(value)
             }
@@ -155,7 +150,6 @@ FocusScope {
       DesksView {
         id: desks
         anchors.bottom: parent.bottom
-        tokens: root.tokens
         monitor: root.monitor
         room: parent.width - foot.width - root.tokens.island.gap
         onChosen: root.escapePressed()
@@ -169,7 +163,6 @@ FocusScope {
         StatusView {
           id: time
           anchors.right: parent.right
-          tokens: root.tokens
           family: root.tokens.font.display
           pixelSize: root.tokens.font.px.title1
           weight: Font.Bold
@@ -178,7 +171,6 @@ FocusScope {
           // Its words under the time's last figure, not its fill.
           anchors.right: parent.right
           anchors.rightMargin: -root.tokens.island.padding / 2
-          tokens: root.tokens
           text: time.now.toLocaleDateString(Qt.locale(), "dddd d MMMM")
           onClicked: root.status("calendar")
         }

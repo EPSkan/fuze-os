@@ -26,7 +26,6 @@ ShellRoot {
       WlrLayershell.namespace: "fuze-greeter-screen"
 
       LoginScreen {
-        tokens: Settings.theme
         output: ({ name: modelData.name, description: "" })
         prompt: false
         opacity: presence
@@ -39,7 +38,6 @@ ShellRoot {
 
     LoginWindow {
       screen: Quickshell.screens[0]
-      tokens: Settings.theme
     }
   }
 }

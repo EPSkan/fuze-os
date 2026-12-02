@@ -6,7 +6,7 @@ import "status.js" as Status
 Row {
   id: root
 
-  required property var tokens
+  readonly property var tokens: Settings.theme
 
   spacing: tokens.island.gap
 
@@ -22,7 +22,6 @@ Row {
   Slider {
     anchors.verticalCenter: parent.verticalCenter
     width: root.tokens.island.search_width - 2 * root.tokens.island.padding - root.tokens.icon.size - root.spacing
-    tokens: root.tokens
     value: Osd.muted ? 0 : Osd.level
     onMoved: value => Osd.kind === "brightness" ? Osd.setBrightness(value) : Osd.setVolume(value)
   }
