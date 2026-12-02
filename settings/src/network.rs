@@ -64,29 +64,13 @@ fn wifi(page: &adw::PreferencesPage, context: &Rc<Context>, wifi: &Json) {
         return;
     }
     let networks = wifi["networks"].as_array().cloned().unwrap_or_default();
-    let (mine, others): (Vec<&Json>, Vec<&Json>) = networks
-        .iter()
-        .partition(|network| network["saved"] == true);
-    if !mine.is_empty() {
-        let known = adw::PreferencesGroup::builder()
-            .title(tr("My networks"))
-            .build();
-        for network in mine {
-            known.add(&network_row(page, context, network));
-        }
-        page.add(&known);
-    }
-    // The page scans as long as it shows (`fuze network watch`), as the Bluetooth page searches.
-    let nearby = adw::PreferencesGroup::builder()
-        .title(tr("Nearby networks"))
-        .build();
-    if others.is_empty() {
-        nearby.add(&crate::rows::searching());
-    }
-    for network in others {
-        nearby.add(&network_row(page, context, network));
-    }
-    page.add(&nearby);
+    crate::rows::known_and_nearby(
+        page,
+        &networks,
+        "saved",
+        (&tr("My networks"), &tr("Nearby networks")),
+        |network| network_row(page, context, network),
+    );
 }
 
 fn network_row(
