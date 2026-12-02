@@ -157,6 +157,7 @@ pub fn configure(
         &format!("[fuze]\nSigLevel = Required DatabaseOptional\nServer = {update_repo}\n"),
         0o644,
     )?;
+    arch_repositories(target)?;
     event("configure", "done");
     event("boot", "running");
     // Not in arch-chroot: its empty /run hides the udev database, and bootctl then writes EFI
@@ -182,4 +183,23 @@ pub fn mounted_btrfs() -> super::Result<bool> {
         return Err(fuze::tr!("{program} failed", program = "btrfs").into());
     }
     Ok(!output.stdout.is_empty())
+}
+
+/// The installation reads only the offline repository: the installed system updates from ours
+/// first, then from Arch's own, which the Apps menu installs from too.
+pub fn arch_repositories(target: &Path) -> Result {
+    let config = fs::read_to_string(target.join("etc/pacman.conf"))?;
+    let mirrors = "Include = /etc/pacman.d/mirrorlist";
+    write(
+        target,
+        "etc/pacman.conf",
+        &format!("{config}[core]\n{mirrors}\n[extra]\n{mirrors}\n"),
+        0o644,
+    )?;
+    write(
+        target,
+        "etc/pacman.d/mirrorlist",
+        "Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n",
+        0o644,
+    )
 }

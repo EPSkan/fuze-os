@@ -165,3 +165,42 @@ fn a_local_repository_is_its_own_package_cache() {
         Path::new("/var/cache/pacman/pkg")
     );
 }
+
+#[test]
+fn an_installed_system_updates_from_fuze_then_from_arch() {
+    use std::{fs, process::Command};
+    let root = tempfile::tempdir().unwrap();
+    let local = |text: &str| text.replace("/etc/", &format!("{}/etc/", root.path().display()));
+    fs::create_dir_all(root.path().join("etc/pacman.conf.d")).unwrap();
+    fs::create_dir_all(root.path().join("etc/pacman.d")).unwrap();
+    // As configure-repository leaves it once the offline installation is done.
+    fs::write(
+        root.path().join("etc/pacman.conf"),
+        "[options]\nArchitecture = auto\nInclude = /etc/pacman.conf.d/10-fuze.conf\n",
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("etc/pacman.conf.d/10-fuze.conf"),
+        "[fuze]\nServer = https://updates.example.test\n",
+    )
+    .unwrap();
+    super::execute::configure::arch_repositories(root.path()).unwrap();
+    let config = root.path().join("check.conf");
+    fs::write(
+        &config,
+        local(&fs::read_to_string(root.path().join("etc/pacman.conf")).unwrap()),
+    )
+    .unwrap();
+    let pacman = |args: &[&str]| {
+        let output = Command::new("pacman-conf")
+            .arg("--config")
+            .arg(&config)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).unwrap()
+    };
+    assert_eq!(pacman(&["--repo-list"]), "fuze\ncore\nextra\n");
+    assert!(pacman(&["--repo", "core", "Server"]).starts_with("https://"));
+}

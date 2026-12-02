@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[path = "installer_configure.rs"]
-mod configure;
+pub(super) mod configure;
 const LIVE_CACHE: &str = "/var/cache/pacman/pkg";
 
 pub fn apply(source: &Path, repository: &str, update_repo: &str, request: &Json) -> Result {
