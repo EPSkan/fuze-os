@@ -1,18 +1,18 @@
 use super::{Result, icalendar::unescape, text};
 use fuze::i18n::tr;
 use serde_json::{Value as Json, json};
-use std::io::BufReader;
+
+pub type Property = (String, Vec<String>, String);
 
 pub fn contact(id: &str, etag: &str, raw: &str, book: &str) -> Result<Json> {
-    let card = ical::VcardParser::new(BufReader::new(raw.as_bytes()))
+    let card = components(raw, "VCARD")?
+        .into_iter()
         .next()
-        .ok_or_else(|| tr("iCloud omitted a contact"))??;
+        .ok_or_else(|| tr("iCloud omitted a contact"))?;
     let value = |name| {
-        card.properties
-            .iter()
-            .find(|p| p.name == name)
-            .and_then(|p| p.value.as_deref())
-            .unwrap_or("")
+        card.iter()
+            .find(|p| p.0 == name)
+            .map_or("", |p| p.2.as_str())
     };
     let names = split(value("N"));
     Ok(
@@ -52,6 +52,40 @@ fn lines(raw: &str) -> Vec<String> {
         }
     }
     lines
+}
+/// Name, parameters and value of each property of each `kind` component, without those of the
+/// components nested in it (alarms). A quoted parameter value may hold `:` and `;`.
+pub fn components(raw: &str, kind: &str) -> Result<Vec<Vec<Property>>> {
+    let (mut found, mut current, mut depth) = (Vec::new(), None::<Vec<Property>>, 0);
+    for line in lines(raw).into_iter().filter(|line| !line.is_empty()) {
+        let (mut quoted, mut fields) = (false, vec![String::new()]);
+        let value = line
+            .char_indices()
+            .find_map(|(index, c)| {
+                match c {
+                    '"' => quoted = !quoted,
+                    ';' if !quoted => {
+                        fields.push(String::new());
+                        return None;
+                    }
+                    ':' if !quoted => return Some(line[index + 1..].trim_end().to_owned()),
+                    _ => {}
+                }
+                fields.last_mut().expect("a name").push(c);
+                None
+            })
+            .ok_or_else(|| tr("Invalid calendar or contact line"))?;
+        let name = fields.remove(0);
+        match (name.as_str(), &mut current) {
+            ("BEGIN", None) if value == kind => current = Some(Vec::new()),
+            ("BEGIN", Some(_)) => depth += 1,
+            ("END", Some(_)) if depth > 0 => depth -= 1,
+            ("END", Some(_)) => found.extend(current.take()),
+            (_, Some(properties)) if depth == 0 => properties.push((name, fields, value)),
+            _ => {}
+        }
+    }
+    Ok(found)
 }
 fn property_name(line: &str) -> &str {
     line.split([';', ':'])
@@ -127,5 +161,16 @@ mod tests {
         assert!(edited.contains(";Middle,Other;Dr.;Jr."));
         let parsed = contact("a", "v1", &edited, "b").unwrap();
         assert_eq!(parsed["given_name"], "Tom; Jr");
+    }
+    #[test]
+    fn folded_lines_and_quoted_parameters_are_read_like_icloud_sends_them() {
+        let raw = "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Doe;Jane;;;\r\nFN;X-NOTE=\"Doe: J;r\":Jane Doe\r\nEMAIL;type=INTERNET;type=pref:jane@\r\n example.test\r\nTEL;type=CELL:+32 470\r\nEND:VCARD\r\n";
+        let parsed = contact("a", "v1", raw, "b").unwrap();
+        assert_eq!(parsed["name"], "Jane Doe");
+        assert_eq!(parsed["given_name"], "Jane");
+        assert_eq!(parsed["family_name"], "Doe");
+        assert_eq!(parsed["email"], "jane@example.test");
+        assert_eq!(parsed["phone"], "+32 470");
+        assert!(contact("a", "v1", "BEGIN:VCARD\r\nFN\r\nEND:VCARD\r\n", "b").is_err());
     }
 }

@@ -1,58 +1,51 @@
 use super::Result;
+use super::vcard::{Property, components};
 use fuze::i18n::tr;
-use ical::property::Property;
 use serde_json::{Value as Json, json};
-use std::io::BufReader;
 
 pub fn events(data: &str, calendar: &Json) -> Result<Vec<Json>> {
     let mut events = Vec::new();
-    for item in ical::IcalParser::new(BufReader::new(data.as_bytes())) {
-        let item = item?;
-        for event in item.events {
-            let props = &event.properties;
-            if value(props, "STATUS") == "CANCELLED" {
-                continue;
-            }
-            if props
-                .iter()
-                .any(|p| matches!(p.name.as_str(), "RRULE" | "RDATE" | "EXDATE"))
-            {
-                return Err(tr("iCloud did not expand recurring events").into());
-            }
-            let start = props
-                .iter()
-                .find(|p| p.name == "DTSTART")
-                .ok_or_else(|| tr("An event has no start date"))?;
-            let end = props
-                .iter()
-                .find(|p| p.name == "DTEND")
-                .ok_or_else(|| tr("An event has no end date"))?;
-            let (start, all_day) = date(start)?;
-            let (end, end_day) = date(end)?;
-            if all_day != end_day {
-                return Err(tr("An event mixes dates and times").into());
-            }
-            events.push(json!({"id":value(props,"UID"),"title":unescape(value(props,"SUMMARY")),"start":start,"end":end,"all_day":all_day,"calendar":calendar["id"],"calendar_name":calendar["name"],"url":"https://www.icloud.com/calendar/"}));
+    for props in components(data, "VEVENT")? {
+        if value(&props, "STATUS") == "CANCELLED" {
+            continue;
         }
+        if props
+            .iter()
+            .any(|p| matches!(p.0.as_str(), "RRULE" | "RDATE" | "EXDATE"))
+        {
+            return Err(tr("iCloud did not expand recurring events").into());
+        }
+        let start = props
+            .iter()
+            .find(|p| p.0 == "DTSTART")
+            .ok_or_else(|| tr("An event has no start date"))?;
+        let end = props
+            .iter()
+            .find(|p| p.0 == "DTEND")
+            .ok_or_else(|| tr("An event has no end date"))?;
+        let (start, all_day) = date(start)?;
+        let (end, end_day) = date(end)?;
+        if all_day != end_day {
+            return Err(tr("An event mixes dates and times").into());
+        }
+        events.push(json!({"id":value(&props,"UID"),"title":unescape(value(&props,"SUMMARY")),"start":start,"end":end,"all_day":all_day,"calendar":calendar["id"],"calendar_name":calendar["name"],"url":"https://www.icloud.com/calendar/"}));
     }
     Ok(events)
 }
 fn value<'a>(properties: &'a [Property], name: &str) -> &'a str {
     properties
         .iter()
-        .find(|p| p.name == name)
-        .and_then(|p| p.value.as_deref())
-        .unwrap_or("")
+        .find(|p| p.0 == name)
+        .map_or("", |p| p.2.as_str())
 }
 fn date(property: &Property) -> Result<(String, bool)> {
-    let raw = property
-        .value
-        .as_deref()
+    let raw = Some(property.2.as_str())
+        .filter(|raw| !raw.is_empty())
         .ok_or_else(|| tr("An event has an empty date"))?;
     if property
-        .params
-        .as_ref()
-        .is_some_and(|params| params.iter().any(|(k, _)| k == "TZID"))
+        .1
+        .iter()
+        .any(|param| param.to_uppercase().starts_with("TZID="))
     {
         return Err(tr("iCloud did not convert the expanded event timezone to UTC").into());
     }
@@ -113,5 +106,16 @@ mod tests {
             )
             .is_err()
         );
+    }
+    #[test]
+    fn folded_lines_quoted_parameters_and_nested_components_are_read_like_icloud_sends_them() {
+        let raw = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Brussels\r\nBEGIN:STANDARD\r\nDTSTART:19701025T030000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:three\r\nDTSTART;X-NOTE=\"a:b;TZID=c\":20261025T090000Z\r\nDTEND:20261025T100000Z\r\nATTENDEE;CN=\"Doe: J;r\";ROLE=REQ-PARTICIPANT:mailto:x@y\r\nSUMMARY:Weekly sync about the\r\n  roadmap\r\nBEGIN:VALARM\r\nUID:alarm\r\nSTATUS:CANCELLED\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let result = events(raw, &json!({"id":"a","name":"Work"})).unwrap();
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0]["id"], "three");
+        assert_eq!(result[0]["title"], "Weekly sync about the roadmap");
+        assert_eq!(result[0]["start"], "2026-10-25T09:00:00+00:00");
+        assert_eq!(result[0]["end"], "2026-10-25T10:00:00+00:00");
+        assert_eq!(result[0]["all_day"], false);
     }
 }

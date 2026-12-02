@@ -937,6 +937,7 @@
   "Unlock the login keyring before disconnecting": "Déverrouillez le trousseau avant de vous déconnecter",
   "iCloud omitted a contact": "iCloud a omis un contact",
   "Invalid vCard property": "Une propriété vCard est invalide",
+  "Invalid calendar or contact line": "Une ligne de calendrier ou de contact est invalide",
   "Invalid vCard end": "La fin de la vCard est invalide",
   "Add an account": "Ajouter un compte",
   "Google": "Google",
