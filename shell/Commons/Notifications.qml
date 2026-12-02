@@ -70,9 +70,7 @@ Singleton {
       for (const entry of Model.overflow(root.history, root.historyLimit))
         entry.notification.dismiss()
       if (Model.shouldShow(NotificationUrgency.toString(notification.urgency), root.doNotDisturb)) {
-        // The newest shows at once: the ones before it are old news and stay in the history. A
-        // critical one waits its turn again after it, as it stays until dismissed.
-        const banners = [notification].concat(root.banners.filter(other => NotificationUrgency.toString(other.urgency) === "Critical"))
+        const banners = Model.bannersWith(root.banners, notification, other => NotificationUrgency.toString(other.urgency) === "Critical")
         // A transient one pushed out of the island has had its moment: it leaves, as at its timeout.
         for (const other of root.banners.filter(other => !banners.includes(other) && other.transient))
           other.expire()

@@ -105,6 +105,16 @@ test("slider: pointer position and scrolling, clamped", () => {
   assert.equal(model.wheelLevel(0.01, 0, -30), 0)
 })
 
+test("notifications: the newest takes the island, a critical one comes back after it", () => {
+  const critical = n => n.urgency === "Critical"
+  const old = { urgency: "Normal" }
+  const alarm = { urgency: "Critical" }
+  const latest = { urgency: "Normal" }
+  assert.deepEqual(model.bannersWith([], old, critical), [old])
+  assert.deepEqual(model.bannersWith([old], latest, critical), [latest])
+  assert.deepEqual(model.bannersWith([alarm, old], latest, critical), [latest, alarm])
+})
+
 test("notifications: do not disturb, grouping, history limit", () => {
   assert.equal(model.shouldShow("Normal", false), true)
   assert.equal(model.shouldShow("Normal", true), false)

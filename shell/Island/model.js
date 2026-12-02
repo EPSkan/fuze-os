@@ -71,6 +71,13 @@ function shouldShow(urgency, doNotDisturb) {
   return !doNotDisturb || urgency === "Critical"
 }
 
+// The island's banners once `incoming` arrives: it shows at once, rather than after the ones
+// before it, which are old news by then and stay in the history. A critical one waits its turn
+// again after it, as it stays until dismissed.
+function bannersWith(banners, incoming, critical) {
+  return [incoming].concat(banners.filter(critical))
+}
+
 // The history grouped by app, the app with the newest notification first, newest first within.
 // entries: [{ appName, time }] in arrival order.
 function groupByApp(entries) {
@@ -166,4 +173,4 @@ function wheelLevel(level, angleDelta, pixelDelta) {
   return Math.max(0, Math.min(1, level + change))
 }
 
-if (typeof module !== "undefined") module.exports = { rest, next, keyboard, shouldShow, groupByApp, overflow, sliderValue, wheelLevel, mode, notificationTimeout, parseBrightness, padFromWorkspace, padItems, rankApps, launcherResults, contains }
+if (typeof module !== "undefined") module.exports = { rest, next, keyboard, shouldShow, bannersWith, groupByApp, overflow, sliderValue, wheelLevel, mode, notificationTimeout, parseBrightness, padFromWorkspace, padItems, rankApps, launcherResults, contains }
