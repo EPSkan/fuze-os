@@ -17,7 +17,7 @@ Column {
 
   readonly property var tokens: Settings.theme
   // One section only ("network", "bluetooth", "sound", "battery", "power"), as a button of the
-  // panel opens; empty for them all but power.
+  // panel opens.
   property string section: ""
   property bool virtual: false
   // The action whose row asks to be clicked again.
@@ -25,7 +25,7 @@ Column {
   signal done()
 
   function shows(name) {
-    return section === "" || section === name
+    return section === name
   }
 
   // Rows shown per list; the Settings app has the full lists.
@@ -212,10 +212,6 @@ Column {
     }
   }
 
-  Separator {
-    visible: root.section === ""
-  }
-
   Header {
     visible: root.shows("bluetooth") && root.bluetooth?.present !== false && root.bluetooth !== null
     title: I18n.tr("Bluetooth")
@@ -234,10 +230,6 @@ Column {
       checked: modelData.connected
       onClicked: root.run(["fuze", "bluetooth", modelData.connected ? "disconnect" : "connect", modelData.address])
     }
-  }
-
-  Separator {
-    visible: root.section === "" && root.bluetooth?.present !== false && root.bluetooth !== null
   }
 
   Header {
@@ -282,10 +274,6 @@ Column {
     }
   }
 
-  Separator {
-    visible: root.section === "" && root.battery.isLaptopBattery
-  }
-
   Line {
     visible: root.shows("battery") && root.battery.isLaptopBattery
     icon: Status.batteryIcon(UPowerDeviceState.toString(root.battery.state), root.battery.percentage)
@@ -324,9 +312,9 @@ Column {
     }
   }
 
-  Separator { visible: root.section !== "" && root.section !== "power" }
+  Separator { visible: root.section !== "power" }
   Line {
-    visible: root.section !== "" && root.section !== "power"
+    visible: root.section !== "power"
     icon: ""
     label: ({ network: I18n.tr("Network Settings…"), bluetooth: I18n.tr("Bluetooth Settings…"), sound: I18n.tr("Sound Settings…"), battery: I18n.tr("Energy Settings…") })[root.section] ?? ""
     onClicked: root.openSettings(root.section === "battery" ? "energy" : root.section)
