@@ -636,13 +636,8 @@ pub fn apply(all: &Json, theme: &Json) -> Result<(), String> {
     crate::windows::apply(all)?;
     // Last: GTK 3 reloads its theme when the theme name changes, so it must be written by then.
     for (key, value) in gsettings(all)? {
-        let status = Command::new("gsettings")
-            .args(["set", INTERFACE, key, &value])
-            .status()
-            .map_err(|error| format!("gsettings: {error}"))?;
-        if !status.success() {
-            return Err(trf!("gsettings refused {key} = {value}", key, value));
-        }
+        crate::status("gsettings", &["set", INTERFACE, key, &value])
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }

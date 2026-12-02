@@ -633,7 +633,6 @@
   "could not hash the password": "impossible de calculer l’empreinte du mot de passe",
   "could not write {SERVERS_FILE}": "impossible d’écrire {SERVERS_FILE}",
   "fprintd-enroll has no stdout": "fprintd-enroll n’a pas de sortie standard",
-  "gsettings refused {key} = {value}": "gsettings a refusé {key} = {value}",
   "install/run: run as root": "install/run : exécutez cette commande en root",
   "install/run: {arch} is not a Fuze OS architecture": "install/run : {arch} n’est pas une architecture prise en charge par Fuze OS",
   "install/run: {root} is not an Arch Linux system": "install/run : {root} n’est pas un système Arch Linux",
