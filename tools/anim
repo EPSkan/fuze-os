@@ -102,7 +102,7 @@ put() {
 
 record() {
   local only=("$@") mode entry name
-  command -v bc nc >/dev/null || { echo "tools/anim: needs bc and nc" >&2; exit 1; }
+  command -v bc nc jq >/dev/null || { echo "tools/anim: needs bc, nc and jq" >&2; exit 1; }
   read -r width height < <(vm "hyprctl monitors -j | jq -r '.[0] | \"\(.width / .scale | floor) \(.height / .scale | floor)\"'")
   vm 'command -v wf-recorder >/dev/null || sudo pacman -S --noconfirm --needed wf-recorder >/dev/null'
   # The user's own theme and appearance come back as they were, whatever happens (globals: the
