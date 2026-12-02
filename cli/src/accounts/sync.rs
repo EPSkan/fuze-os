@@ -23,31 +23,19 @@ pub(super) fn sync_one(
             .earliest()
             .ok_or_else(|| tr("Invalid current date"))?
             .with_timezone(&chrono::Utc);
-        let end = start + chrono::Duration::days(EVENT_HORIZON_DAYS);
+        let end = (start + chrono::Duration::days(EVENT_HORIZON_DAYS)).to_rfc3339();
+        let start = start.to_rfc3339();
         if account["provider"] == "google" {
             let token = google::access(
                 client,
                 text(&store.get("accounts")?, "google_client_id")?,
                 &secret,
             )?;
-            let calendars = (|| -> CalendarResult {
-                let calendars = if enabled(account, "calendars") {
-                    google::calendars(client, &token)?
-                } else {
-                    Vec::new()
-                };
-                let mut events = Vec::new();
-                for calendar in &calendars {
-                    events.extend(google::events(
-                        client,
-                        &token,
-                        calendar,
-                        &start.to_rfc3339(),
-                        &end.to_rfc3339(),
-                    )?);
-                }
-                Ok((calendars, events))
-            })();
+            let calendars = gather(
+                account,
+                || google::calendars(client, &token),
+                |calendar| google::events(client, &token, calendar, &start, &end),
+            );
             let contacts = if enabled(account, "contacts") {
                 google::contacts(client, &token)
             } else {
@@ -63,39 +51,19 @@ pub(super) fn sync_one(
             if renewed != secret {
                 keyring.put(id, &renewed)?;
             }
-            let calendars = (|| -> CalendarResult {
-                let calendars = if enabled(account, "calendars") {
-                    microsoft::calendars(client, &token)?
-                } else {
-                    Vec::new()
-                };
-                let mut events = Vec::new();
-                for calendar in &calendars {
-                    events.extend(microsoft::events(
-                        client,
-                        &token,
-                        calendar,
-                        &start.to_rfc3339(),
-                        &end.to_rfc3339(),
-                    )?);
-                }
-                Ok((calendars, events))
-            })();
+            let calendars = gather(
+                account,
+                || microsoft::calendars(client, &token),
+                |calendar| microsoft::events(client, &token, calendar, &start, &end),
+            );
             Ok((calendars, Ok(Vec::new())))
         } else if account["provider"] == "icloud" {
             let dav = icloud(client, account, &secret)?;
-            let calendars = (|| -> CalendarResult {
-                let calendars = if enabled(account, "calendars") {
-                    dav.discover(true)?
-                } else {
-                    Vec::new()
-                };
-                let mut events = Vec::new();
-                for calendar in &calendars {
-                    events.extend(dav.events(calendar, &start.to_rfc3339(), &end.to_rfc3339())?);
-                }
-                Ok((calendars, events))
-            })();
+            let calendars = gather(
+                account,
+                || dav.discover(true),
+                |calendar| dav.events(calendar, &start, &end),
+            );
             let contacts = (|| {
                 if enabled(account, "contacts") {
                     dav.contacts(&dav.discover(false)?)
@@ -119,6 +87,22 @@ pub(super) fn sync_one(
     };
     cache::write(dir, id, &cached)?;
     result
+}
+fn gather(
+    account: &Json,
+    calendars: impl FnOnce() -> Result<Vec<Json>>,
+    events: impl Fn(&Json) -> Result<Vec<Json>>,
+) -> CalendarResult {
+    let calendars = if enabled(account, "calendars") {
+        calendars()?
+    } else {
+        Vec::new()
+    };
+    let mut all = Vec::new();
+    for calendar in &calendars {
+        all.extend(events(calendar)?);
+    }
+    Ok((calendars, all))
 }
 fn apply(cache: &mut Json, calendars: CalendarResult, contacts: Result<Vec<Json>>) -> Result<()> {
     let now = chrono::Utc::now().timestamp();
