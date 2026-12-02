@@ -125,10 +125,7 @@ pub fn run() -> Result {
     if std::fs::read_to_string(&file).ok().as_deref() == Some(wanted) {
         return Ok(());
     }
-    if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&file, wanted)?;
+    fuze::write_atomic(&file, wanted.as_bytes(), false)?;
     if text("appearance.mode")? != wanted {
         crate::notify(&[store.set("appearance.mode", wanted)?]);
     }

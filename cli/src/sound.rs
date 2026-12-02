@@ -333,8 +333,7 @@ pub fn run(action: SoundAction) -> Result<(), Box<dyn std::error::Error>> {
             let welcomed = fuze::xdg_dir("XDG_STATE_HOME", ".local/state").join("fuze/welcomed");
             if !welcomed.exists() {
                 effect(Event::Welcome)?;
-                fs::create_dir_all(welcomed.parent().unwrap_or(&welcomed))?;
-                fs::write(&welcomed, "")?;
+                fuze::write_atomic(&welcomed, b"", false)?;
             }
             Ok(())
         }
