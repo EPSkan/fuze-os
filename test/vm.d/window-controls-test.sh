@@ -155,5 +155,5 @@ done
 vm 'fuze config set theme.window.decoration hyprland' >/dev/null
 wait_for 0 'hyprctl plugin list -j | jq '\''[.[] | select(.name == "hyprbars")] | length'\''' || fail "controls: classic kept the server title bars"
 wait_for "':close'" 'gsettings get org.gnome.desktop.wm.preferences button-layout' || fail "controls: classic kept extra buttons"
-vm 'grep -q "windowcontrols > button > image { background: none;" ~/.config/gtk-4.0/fuze.css' || fail "controls: classic kept the button drawing"
+vm '! grep -q background-image ~/.config/gtk-4.0/fuze.css' || fail "controls: classic kept the button drawing"
 pass "controls: three window styles, native/server actions, restoration and dragging without jumps"
