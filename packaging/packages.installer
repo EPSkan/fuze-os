@@ -2,3 +2,5 @@
 arch-install-scripts
 kbd
 xkeyboard-config
+# xkbcli: the installer compiles the chosen keyboard before applying it.
+libxkbcommon
