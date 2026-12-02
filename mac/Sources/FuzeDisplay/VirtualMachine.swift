@@ -24,9 +24,6 @@ public enum VMError: Error, LocalizedError, Equatable {
     private static let bootTimeout: TimeInterval = 20
     private static let shutdownTimeout: TimeInterval = 30
     private static let pollInterval: UInt64 = 100_000_000
-    private static let maximumCPUs = 6
-    private static let maximumMemoryMiB: UInt64 = 6144
-    private static let minimumMemoryMiB: UInt64 = 1024
     public let directory: URL
     private let resources: URL
     private let executable: URL
@@ -43,13 +40,12 @@ public enum VMError: Error, LocalizedError, Equatable {
     public private(set) var isRunning = false
     public var onExit: ((Int32) -> Void)?
 
-    public init(resources: URL, executable: URL, directory: URL, hostCPUs: Int, hostMemory: UInt64,
-                configuration: VMConfiguration? = nil) {
+    public init(resources: URL, executable: URL, directory: URL, configuration: VMConfiguration) {
         self.resources = resources
         self.executable = executable
         self.directory = directory
-        cpuCount = configuration?.cpus ?? max(1, min(Self.maximumCPUs, hostCPUs / 2))
-        memoryMiB = configuration?.memoryMiB ?? max(Self.minimumMemoryMiB, min(Self.maximumMemoryMiB, hostMemory / (2 * 1024 * 1024)))
+        cpuCount = configuration.cpus
+        memoryMiB = configuration.memoryMiB
         portForwards = []
     }
 
