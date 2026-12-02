@@ -297,29 +297,13 @@ fn choose_picture(
     context: &Rc<Context>,
     login: &str,
 ) {
-    let filter = gtk::FileFilter::new();
-    filter.set_name(Some(&tr("Pictures")));
-    for mime in ["image/png", "image/jpeg"] {
-        filter.add_mime_type(mime);
-    }
-    let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
-    filters.append(&filter);
-    let dialog = gtk::FileDialog::builder()
-        .title(tr("Choose a picture"))
-        .filters(&filters)
-        .initial_folder(&gtk::gio::File::for_path(
-            crate::fuze::share_path().join("avatars"),
-        ))
-        .build();
-    let window = button.root().and_downcast::<gtk::Window>();
     let (page, context, login) = (page.clone(), context.clone(), login.to_owned());
-    dialog.open(
-        window.as_ref(),
-        None::<&gtk::gio::Cancellable>,
-        move |chosen| {
-            let Some(path) = chosen.ok().and_then(|file| file.path()) else {
-                return;
-            };
+    crate::controls::pick_file(
+        button,
+        &tr("Choose a picture"),
+        (&tr("Pictures"), &["image/png", "image/jpeg"]),
+        Some(crate::fuze::share_path().join("avatars")),
+        move |path| {
             let path = path.to_string_lossy();
             crate::run(&page, &context, &["users", "picture", &login, &path], None);
         },

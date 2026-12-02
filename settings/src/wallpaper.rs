@@ -381,34 +381,25 @@ fn remove_menu(
 }
 
 fn choose(page: &adw::PreferencesPage, context: &Rc<Context>) {
-    let filter = gtk::FileFilter::new();
-    filter.set_name(Some(&tr("Pictures and videos")));
-    for mime in [
-        "image/png",
-        "image/jpeg",
-        "image/webp",
-        "video/mp4",
-        "video/webm",
-        "video/x-matroska",
-        "video/quicktime",
-    ] {
-        filter.add_mime_type(mime);
-    }
-    let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
-    filters.append(&filter);
-    let dialog = gtk::FileDialog::builder()
-        .title(tr("Choose a picture or a video"))
-        .filters(&filters)
-        .build();
-    let window = page.root().and_downcast::<gtk::Window>();
+    let over = page.clone();
     let (page, context) = (page.clone(), context.clone());
-    dialog.open(
-        window.as_ref(),
-        None::<&gtk::gio::Cancellable>,
-        move |chosen| {
-            let Some(path) = chosen.ok().and_then(|file| file.path()) else {
-                return;
-            };
+    crate::controls::pick_file(
+        &over,
+        &tr("Choose a picture or a video"),
+        (
+            &tr("Pictures and videos"),
+            &[
+                "image/png",
+                "image/jpeg",
+                "image/webp",
+                "video/mp4",
+                "video/webm",
+                "video/x-matroska",
+                "video/quicktime",
+            ],
+        ),
+        None,
+        move |path| {
             let place = target();
             // A video is copied and gets its still: seconds, off the main thread.
             crate::run_with(&page, &context, move |fuze| {

@@ -5,6 +5,6 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../lib.sh"
 
-hits=$(git -C "$ROOT" grep -nE '(ComboRow|ToggleGroup|AlertDialog)::(builder|new)' -- '*.rs' ':!settings/src/controls.rs') || true
+hits=$(git -C "$ROOT" grep -nE '(ComboRow|ToggleGroup|AlertDialog|FileDialog)::(builder|new)' -- '*.rs' ':!settings/src/controls.rs') || true
 [[ -z $hits ]] || fail "dropdown, segmented choice or dialog outside settings/src/controls.rs, use crate::controls" "$hits"
 pass "controls: every dropdown and dialog comes from settings/src/controls.rs"
