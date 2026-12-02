@@ -305,3 +305,15 @@ min = 7.0
 text = "border_active"
 on = "card"
 min = 3.0
+
+# The Admin Series ban card (ADR 0073): display type, where WCAG asks 4.5 at its highest level.
+# Its large white words read through their black outline.
+[[pair]]
+text = "sanction_ink"
+on = "sanction"
+min = 4.5
+
+[[pair]]
+text = "xray_line"
+on = "blackout"
+min = 3.0

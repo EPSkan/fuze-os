@@ -5,8 +5,10 @@ import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Services.UPower
 import Quickshell.Wayland
+import qs.AdminSeries
 import qs.Commons
 import "../Commons/screens.js" as Screens
+import "../AdminSeries/ban.js" as BanRules
 
 // The lock screen: a Wayland session lock (secure: the compositor keeps the screen locked even
 // if the shell dies), one surface per screen with the logo and the password card. It locks on
@@ -145,7 +147,34 @@ Scope {
         root.status = I18n.tr("Wrong password")
       Quickshell.execDetached(["fuze", "sound", "play", "denied"])
       root.refused()
+      tally.running = true
     }
+  }
+
+  // Too many wrong passwords: pam_faillock bans the account for a while, and the lock shows it as
+  // the Admin Series would (ADR 0073). The wait counts down where the verdict reads.
+  property int banLeft: 0
+  onBanLeftChanged: status = banLeft > 0 ? I18n.tr("Try again in {time}", { time: BanRules.countdown(banLeft) }) : ""
+
+  FileView {
+    id: faillockConf
+    path: "/etc/security/faillock.conf"
+    blockLoading: true
+  }
+
+  Process {
+    id: tally
+    command: ["faillock", "--user", Quickshell.env("USER")]
+    stdout: StdioCollector {
+      onStreamFinished: root.banLeft = BanRules.left(text, faillockConf.text(), Math.floor(Date.now() / 1000))
+    }
+  }
+
+  Timer {
+    interval: 1000
+    repeat: true
+    running: root.banLeft > 0
+    onTriggered: root.banLeft -= 1
   }
 
   WlSessionLock {
@@ -185,6 +214,15 @@ Scope {
             screen.refuse()
           }
         }
+      }
+
+      Ban {
+        anchors.centerIn: parent
+        visible: root.banLeft > 0
+        opacity: screen.presence
+        tokens: root.tokens
+        picture: Accounts.me?.avatar ?? ""
+        rules: BanRules.rules(faillockConf.text())
       }
     }
   }

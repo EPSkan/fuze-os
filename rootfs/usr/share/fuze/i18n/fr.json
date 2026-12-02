@@ -1234,5 +1234,21 @@
   "Getting OUR desktop ready.": "Nous préparons NOTRE bureau.",
   "Your files are becoming OUR files.": "Vos fichiers deviennent NOS fichiers.",
   "This can take a few minutes. OUR minutes.": "Ça peut prendre quelques minutes. NOS minutes.",
-  "Welcome, comrade.": "Bienvenue, camarade."
+  "Welcome, comrade.": "Bienvenue, camarade.",
+  "Banned": "Banni",
+  "{count} minute": {
+    "one": "{count} minute",
+    "other": "{count} minutes",
+    "many": "{count} minutes"
+  },
+  "{count} wrong password": {
+    "one": "{count} mot de passe incorrect",
+    "other": "{count} mots de passe incorrects",
+    "many": "{count} mots de passe incorrects"
+  },
+  "Try again in {time}": "Réessayez dans {time}",
+  "Admin": "Admin",
+  "X-ray hunt": "Chasse aux X-ray",
+  "{name}'s record": "Historique de {name}",
+  "No sanction. No cheater on this PC.": "Aucune sanction. Aucun cheater sur ce PC."
 }

@@ -73,6 +73,15 @@ shadow = "#000000aa"
 lock_ink = "#ffffff"
 lock_field = "#0000008c"
 lock_shadow = "#00000047"
+# The Admin Series gags (ADR 0073), the same in both modes as on the videos: the white letters of
+# the thumbnails' red label (brand.red); the gray sanction card, its grid, and the black of its
+# small words and of the outline round its large ones; the X-ray's window outlines and their glass.
+label_ink = "#ffffff"
+sanction = "#8a8a8a"
+sanction_grid = "#7a7a7a"
+sanction_ink = "#111111"
+xray_line = "#f2f2f2"
+xray_glass = "#ffffff0d"
 
 # Apps (GTK, libadwaita, Qt): `fuze appearance` maps these to every named color they know.
 # Windows and their content views share `surface`, so every app shows the same gray.
@@ -137,6 +146,15 @@ shadow = "#000000aa"
 lock_ink = "#ffffff"
 lock_field = "#0000008c"
 lock_shadow = "#00000047"
+# The Admin Series gags (ADR 0073), the same in both modes as on the videos: the white letters of
+# the thumbnails' red label (brand.red); the gray sanction card, its grid, and the black of its
+# small words and of the outline round its large ones; the X-ray's window outlines and their glass.
+label_ink = "#ffffff"
+sanction = "#8a8a8a"
+sanction_grid = "#7a7a7a"
+sanction_ink = "#111111"
+xray_line = "#f2f2f2"
+xray_glass = "#ffffff0d"
 
 sidebar = "#d4d4d4"
 card = "#fafafa"
@@ -322,7 +340,7 @@ grow = { duration = 220, bounce = 0 }
 # Share of the screen a pad covers.
 size = 0.82
 
-# Weights in use: 400, 500, 600 and 700, no other.
+# Weights in use: 400, 500, 600 and 700, and 900 for the Admin Series labels (ADR 0073), no other.
 [font]
 # Inter: the closest open (OFL) match to the macOS system font, with an optical size axis that
 # draws text at small sizes and display at large ones.
@@ -363,6 +381,9 @@ subheadline = 0.846
 caption = 0.769
 # The lock and login screens' clock.
 clock = 13.5
+# The Admin Series (ADR 0073): the red label, and the length of a ban on its card.
+label = 4.6
+sanction = 9.2
 
 # The terminal (Ghostty): space around the text, extra line height as a share of a line, the
 # height of the Fuze head it greets with, in lines. Its background's opacity is the apps' one
@@ -492,6 +513,8 @@ stroke = 2.25
 [brand]
 red = "#d31201"
 red_on_dark = "#ff6a55"
+# The dark edge under the red label of the Admin Series gags (ADR 0073): the logo's dark ray.
+red_edge = "#9a0d03"
 paper = "#ffffff"
 # The logo's height above Settings > About, in pixels.
 about_logo = 40
@@ -536,6 +559,30 @@ picker_avatar = 28
 line_duration = 3000
 picture_share = 0.42
 gap = 24
+
+# The Admin Series gags (ADR 0073). The red label: tilted and slanted by these degrees, its dark
+# edge this far under it, the space round its word. The ban card: its padding and corners, the
+# step and width of its grid, the picture's side and corners, how far the label rises above the
+# card. Fuze's cutouts this tall, as shares of the screen. The X-ray: the desktop dimmed this much,
+# the scan alone this long, then the verdict this long, Fuze rising in `enter`, in milliseconds.
+[admin_series]
+tilt = -4
+slant = -6
+edge = 8
+label_padding = 16
+card_padding = 34
+card_radius = 22
+grid = 36
+grid_line = 2
+picture = 230
+picture_radius = 18
+label_rise = 45
+admin_share = 0.76
+xray_share = 0.64
+xray_dim = 0.85
+scan = 1000
+verdict = 4000
+enter = 450
 
 # Fuze's red, the default: the logo's #d31201 holds only 5.45 against white, under the 7 accent
 # text needs, so it is lightened in dark mode and darkened to the logo's dark ray in light mode.

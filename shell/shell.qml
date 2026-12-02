@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import qs.AdminSeries
 import qs.Commons
 import qs.Dock
 import qs.Island
@@ -92,6 +93,22 @@ ShellRoot {
     active: (Settings.ready && I18n.ready)
 
     Welcome {
+      tokens: Settings.theme
+    }
+  }
+
+  LazyLoader {
+    active: (Settings.ready && I18n.ready)
+
+    Admin {
+      tokens: Settings.theme
+    }
+  }
+
+  LazyLoader {
+    active: (Settings.ready && I18n.ready)
+
+    Xray {
       tokens: Settings.theme
     }
   }

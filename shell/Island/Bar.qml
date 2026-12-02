@@ -63,6 +63,7 @@ PanelWindow {
     { action: true, id: "song", name: I18n.tr("Fuze's song"), icon: "music", keywords: ["on m'appelle", "chanson", "song"], command: ["gio", "open", "https://www.youtube.com/watch?v=xMphjszBWhA"] },
     { action: true, id: "didier", name: I18n.tr("Didier"), icon: "terminal", keywords: ["blockling"], command: ["uwsm", "app", "--", "ghostty", "--wait-after-command=true", "-e", "fuze", "didier"] },
     { action: true, id: "objectively", name: I18n.tr("Objectively"), icon: "check", keywords: ["100 %"], command: ["fuze", "sound", "play", "objectively"] },
+    { action: true, id: "xray", name: I18n.tr("X-ray hunt"), icon: "search", keywords: ["xray", "admin series", "cheat"], command: ["fuze-shell", "ipc", "call", "xray", "hunt"] },
   ].filter(action => action.id !== "suspend" || !virtual)
   // A VM's host sleeps for it: no sleep there (fuze-hw-virtual).
   property bool virtual: false
