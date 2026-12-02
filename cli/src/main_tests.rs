@@ -53,20 +53,25 @@ fn on_off_arguments_take_an_explicit_value() {
 }
 
 // The real defaults and theme from the repo, laid out like /usr/share/fuze.
-#[test]
-fn shipped_defaults_export_and_cover_the_appearance() {
+pub(crate) fn shipped_store() -> (tempfile::TempDir, config::Store) {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("fuze");
     std::fs::create_dir(&root).unwrap();
+    std::fs::create_dir(dir.path().join("user")).unwrap();
     symlink(
         repo.join("rootfs/usr/share/fuze/config"),
         root.join("config"),
     )
     .unwrap();
     symlink(repo.join("themes"), root.join("themes")).unwrap();
-
     let store = config::Store::new(root, dir.path().join("user"));
+    (dir, store)
+}
+
+#[test]
+fn shipped_defaults_export_and_cover_the_appearance() {
+    let (_dir, store) = shipped_store();
     let (all, warnings) = store.export().unwrap();
     assert!(warnings.is_empty());
     appearance::gsettings(&all).unwrap();
@@ -78,17 +83,7 @@ fn shipped_defaults_export_and_cover_the_appearance() {
 // files is one of the theme's, so no value can come from the code instead of themes/.
 #[test]
 fn generated_app_styles_only_hold_theme_colors() {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().join("fuze");
-    std::fs::create_dir(&root).unwrap();
-    symlink(
-        repo.join("rootfs/usr/share/fuze/config"),
-        root.join("config"),
-    )
-    .unwrap();
-    symlink(repo.join("themes"), root.join("themes")).unwrap();
-    let store = config::Store::new(root, dir.path().join("user"));
+    let (_dir, store) = shipped_store();
     let (all, _) = store.export().unwrap();
     let theme = store.get("theme").unwrap();
 
@@ -136,18 +131,8 @@ fn generated_app_styles_only_hold_theme_colors() {
 #[test]
 fn every_shipped_theme_passes_duotone_and_contrast() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().join("fuze");
+    let (dir, store) = shipped_store();
     let user = dir.path().join("user");
-    std::fs::create_dir_all(&user).unwrap();
-    std::fs::create_dir(&root).unwrap();
-    symlink(
-        repo.join("rootfs/usr/share/fuze/config"),
-        root.join("config"),
-    )
-    .unwrap();
-    symlink(repo.join("themes"), root.join("themes")).unwrap();
-    let store = config::Store::new(root, user.clone());
 
     let themes = std::fs::read_dir(repo.join("themes")).unwrap();
     for theme in themes.flatten().filter(|entry| entry.path().is_dir()) {

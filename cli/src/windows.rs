@@ -264,15 +264,7 @@ pub fn apply(all: &Value) -> Result<(), String> {
 mod tests {
     use super::*;
     fn theme(style: &str) -> Value {
-        let dir = tempfile::tempdir().unwrap();
-        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        std::os::unix::fs::symlink(repo.join("themes"), dir.path().join("themes")).unwrap();
-        std::os::unix::fs::symlink(
-            repo.join("rootfs/usr/share/fuze/config"),
-            dir.path().join("config"),
-        )
-        .unwrap();
-        let store = crate::config::Store::new(dir.path().to_path_buf(), dir.path().join("user"));
+        let (_dir, store) = crate::tests::shipped_store();
         let mut theme = store.get("theme").unwrap();
         theme["window"]["decoration"] = style.into();
         theme["window"]["control_style"] = "colored".into();
