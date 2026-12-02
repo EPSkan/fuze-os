@@ -56,7 +56,7 @@ fn lines(raw: &str) -> Vec<String> {
 /// Name, parameters and value of each property of each `kind` component, without those of the
 /// components nested in it (alarms). A quoted parameter value may hold `:` and `;`.
 pub fn components(raw: &str, kind: &str) -> Result<Vec<Vec<Property>>> {
-    let (mut found, mut current, mut depth) = (Vec::new(), None::<Vec<Property>>, 0);
+    let (mut found, mut current, mut depth, mut open) = (Vec::new(), None::<Vec<Property>>, 0, 0);
     for line in lines(raw) {
         let (mut quoted, mut fields) = (false, vec![String::new()]);
         let value = line
@@ -80,6 +80,7 @@ pub fn components(raw: &str, kind: &str) -> Result<Vec<Vec<Property>>> {
             name.eq_ignore_ascii_case("BEGIN"),
             name.eq_ignore_ascii_case("END"),
         );
+        open += i32::from(begin) - i32::from(end);
         match &mut current {
             None if begin && value.eq_ignore_ascii_case(kind) => current = Some(Vec::new()),
             Some(_) if begin => depth += 1,
@@ -89,7 +90,8 @@ pub fn components(raw: &str, kind: &str) -> Result<Vec<Vec<Property>>> {
             _ => {}
         }
     }
-    if current.is_some() {
+    // A response cut short must not read as an empty calendar or address book.
+    if open != 0 || current.is_some() {
         return Err(tr("Invalid calendar or contact line").into());
     }
     Ok(found)
@@ -183,6 +185,9 @@ mod tests {
     #[test]
     fn an_unended_component_is_an_error() {
         assert!(components("BEGIN:VCARD\r\nFN:Jane\r\n", "VCARD").is_err());
+        for cut in ["BEGIN:VCALENDAR\r\n", "BEGIN:VCALENDAR\r\nBEGIN:VEVEN"] {
+            assert!(components(cut, "VEVENT").is_err(), "{cut:?}");
+        }
     }
     #[test]
     fn component_delimiters_ignore_case() {
