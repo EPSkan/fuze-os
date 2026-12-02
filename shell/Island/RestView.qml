@@ -8,7 +8,7 @@ import qs.Commons
 Item {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   required property var monitor
   required property StatusItems status
 
@@ -42,11 +42,13 @@ Item {
 
     Workspaces {
       anchors.verticalCenter: parent.verticalCenter
+      tokens: root.tokens
       monitor: root.monitor
     }
 
     StatusView {
       anchors.verticalCenter: parent.verticalCenter
+      tokens: root.tokens
     }
 
     Row {

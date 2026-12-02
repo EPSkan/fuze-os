@@ -8,7 +8,7 @@ import qs.Commons
 FocusScope {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   property real unit: 1
   property string placeholder: "Search"
   // The glyph at the field's start: what the field searches.
@@ -196,6 +196,7 @@ FocusScope {
             anchors.rightMargin: 8 * root.em
             anchors.verticalCenter: parent.verticalCenter
             visible: row.lifted && (row.modelData.removable ?? false)
+            tokens: root.tokens
             icon: "trash"
             iconSize: 20 * root.em
             onClicked: root.resultRemoved(row.index)

@@ -7,7 +7,7 @@ import QtQuick
 Rectangle {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   required property string icon
   property real iconSize: tokens.icon.size
   property bool active: true

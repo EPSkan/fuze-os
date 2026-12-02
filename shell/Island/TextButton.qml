@@ -6,7 +6,7 @@ import qs.Commons
 Rectangle {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   property alias text: label.text
   // An app's drawing before the words.
   property alias image: picture.source

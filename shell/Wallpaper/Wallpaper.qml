@@ -12,7 +12,7 @@ import "../Commons/screens.js" as Screens
 PanelWindow {
   id: window
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
 
   color: tokens.brand.paper
   anchors {
@@ -44,6 +44,7 @@ PanelWindow {
   }
 
   WallpaperView {
+    tokens: window.tokens
     file: Choice.desktopFile(window.appearance, Screens.identity(window.screen?.name ?? "", Hyprland.monitors.values),
       `${Quickshell.env("FUZE_PATH")}/wallpapers`)
     fit: window.appearance.wallpaper_fit ?? "fill"

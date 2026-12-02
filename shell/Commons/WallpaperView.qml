@@ -6,7 +6,7 @@ import QtMultimedia
 Item {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   // A picture or a video, from the wallpaper library or Fuze's own.
   property string file: ""
   // "fill", "fit" or "center" (appearance.wallpaper_fit).

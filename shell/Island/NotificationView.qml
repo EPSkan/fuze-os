@@ -8,7 +8,7 @@ import qs.Commons
 Item {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   // Its own notification, taken as it is made: the next one gets a view of its own (the island's
   // key), and this one keeps its words while it fades out.
   property var notification: null

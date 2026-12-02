@@ -183,6 +183,7 @@ PanelWindow {
 
     x: (window.width - width) / 2
     y: -tokens.island.edge
+    tokens: window.tokens
     // Lighter under the pointer at rest: a click opens it.
     color: window.mode === "idle" && hover.hovered ? tokens.color.island_highlight : tokens.color.island
     Behavior on color { ColorAnimation { duration: window.tokens.animation.hover_fade * Settings.pace } }
@@ -238,10 +239,12 @@ PanelWindow {
   // Hidden above the screen with the island's top stroke, they show the same fill under it.
   Ear {
     x: island.x - width + window.tokens.island.edge
+    tokens: window.tokens
     fill: island.color
   }
   Ear {
     x: island.x + island.width - window.tokens.island.edge
+    tokens: window.tokens
     fill: island.color
     mirrored: true
   }
@@ -250,6 +253,7 @@ PanelWindow {
     id: rest
 
     RestView {
+      tokens: window.tokens
       monitor: window.monitor
       status: statusItems
     }
@@ -259,6 +263,7 @@ PanelWindow {
     id: panel
 
     HomeView {
+      tokens: window.tokens
       mode: window.mode
       room: window.room
       monitor: window.monitor
@@ -298,6 +303,7 @@ PanelWindow {
 
     IconButton {
       id: back
+      tokens: window.tokens
       icon: "arrow-right"
       rotation: 180
       onClicked: window.send("back")
@@ -314,6 +320,7 @@ PanelWindow {
 
     Section {
       NotificationCenterView {
+        tokens: window.tokens
         screenHeight: window.screen.height
         onDone: window.send("close", "center")
       }
@@ -331,7 +338,7 @@ PanelWindow {
         contentHeight: calendarView.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        CalendarView { id: calendarView; onDone: window.send("close", "control") }
+        CalendarView { id: calendarView; tokens: window.tokens; onDone: window.send("close", "control") }
       }
     }
   }
@@ -347,7 +354,7 @@ PanelWindow {
         contentHeight: controlView.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        ControlView { id: controlView; section: window.tab; virtual: window.virtual; onDone: window.send("close", "control") }
+        ControlView { id: controlView; tokens: window.tokens; section: window.tab; virtual: window.virtual; onDone: window.send("close", "control") }
       }
     }
   }
@@ -356,6 +363,7 @@ PanelWindow {
     id: pads
 
     PadsView {
+      tokens: window.tokens
       openPad: window.openPad
     }
   }
@@ -363,25 +371,32 @@ PanelWindow {
   Component {
     id: polkit
 
-    PolkitView {}
+    PolkitView {
+      tokens: window.tokens
+    }
   }
 
   Component {
     id: activity
 
-    ActivityView {}
+    ActivityView {
+      tokens: window.tokens
+    }
   }
 
   Component {
     id: osd
 
-    OsdView {}
+    OsdView {
+      tokens: window.tokens
+    }
   }
 
   Component {
     id: notification
 
     NotificationView {
+      tokens: window.tokens
       onOpenHistory: window.send("open", "center")
     }
   }

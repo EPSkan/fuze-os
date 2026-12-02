@@ -9,7 +9,7 @@ import "model.js" as Model
 Item {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   readonly property var player: Media.player
 
   implicitWidth: tokens.island.notification_width
@@ -25,6 +25,7 @@ Item {
 
   Artwork {
     id: art
+    tokens: root.tokens
     source: Media.artwork
     size: root.tokens.island.media_artwork
   }
@@ -54,6 +55,7 @@ Item {
 
       IconButton {
         anchors.verticalCenter: parent.verticalCenter
+        tokens: root.tokens
         icon: "previous"
         iconSize: root.tokens.icon.small
         active: root.player?.canGoPrevious ?? false
@@ -62,6 +64,7 @@ Item {
 
       IconButton {
         anchors.verticalCenter: parent.verticalCenter
+        tokens: root.tokens
         icon: root.player?.isPlaying ? "pause" : "play"
         iconSize: root.tokens.icon.medium
         active: root.player?.canTogglePlaying ?? false
@@ -70,6 +73,7 @@ Item {
 
       IconButton {
         anchors.verticalCenter: parent.verticalCenter
+        tokens: root.tokens
         icon: "next"
         iconSize: root.tokens.icon.small
         active: root.player?.canGoNext ?? false
@@ -84,6 +88,7 @@ Item {
     anchors.topMargin: root.tokens.island.gap / 2
     width: parent.width
     height: root.tokens.slider.height * 2
+    tokens: root.tokens
     thickness: Math.max(1, root.tokens.slider.height / 2)
     enabled: root.player?.canSeek ?? false
     value: Model.sliderValue(root.player?.position ?? 0, root.player?.length ?? 0)

@@ -11,7 +11,7 @@ import "workspaces.js" as Places
 Item {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   required property var monitor
 
   readonly property var mine: Hyprland.workspaces.values.filter(space => space.id > 0 && space.monitor === root.monitor)

@@ -11,7 +11,7 @@ import "../Commons/shape.js" as Shape
 Rectangle {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   property Component content
   property Slot current: first
   readonly property Item item: current.item as Item

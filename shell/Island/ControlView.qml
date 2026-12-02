@@ -15,7 +15,7 @@ import "status.js" as Status
 Column {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   // One section only ("network", "bluetooth", "sound", "battery", "power"), as a button of the
   // panel opens.
   property string section: ""
@@ -241,6 +241,7 @@ Column {
   Slider {
     visible: root.shows("sound")
     width: parent.width
+    tokens: root.tokens
     value: Osd.sink?.audio?.muted ? 0 : Math.min(1, Osd.sink?.audio?.volume ?? 0)
     onMoved: value => Osd.setVolume(value)
   }
@@ -267,6 +268,7 @@ Column {
   Slider {
     visible: root.shows("battery") && root.backlight
     width: parent.width
+    tokens: root.tokens
     value: root.brightness
     onMoved: value => {
       root.brightness = value
@@ -342,6 +344,7 @@ Column {
     Toggle {
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
+      tokens: root.tokens
       visible: header.switchVisible
       checked: header.on
       onToggled: header.toggled()

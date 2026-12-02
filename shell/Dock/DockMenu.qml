@@ -8,8 +8,8 @@ import "dock.js" as Dock
 Rectangle {
   id: root
 
-  readonly property var tokens: Settings.theme
-  readonly property var look: tokens.dock
+  required property var tokens
+  required property var look
   required property string edge
   required property Item dockBody
   required property real maxHeight

@@ -4,7 +4,7 @@ import "../Commons/colors.js" as Colors
 
 Rectangle {
   id: root
-  readonly property var tokens: Settings.theme
+  required property var tokens
   property bool checked: false
   signal toggled()
 

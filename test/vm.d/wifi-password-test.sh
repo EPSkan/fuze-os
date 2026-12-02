@@ -25,7 +25,7 @@ ShellRoot {
       id: win
       implicitWidth: 600
       implicitHeight: 600
-      ControlView { id: view; section: "network" }
+      ControlView { id: view; tokens: Settings.theme; section: "network" }
 
       function listing(networks) {
         return { wifi: { present: true, on: true, networks: networks.map(([ssid, icon]) =>

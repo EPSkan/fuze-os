@@ -12,7 +12,7 @@ import "../Commons/clock.js" as Clock
 Column {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   signal done()
   focus: true
   Keys.onEscapePressed: done()
@@ -56,8 +56,8 @@ Column {
     }
     Row {
       id: navigation
-      IconButton { icon: "chevron-right"; rotation: 180; onClicked: root.offset-- }
-      IconButton { icon: "chevron-right"; onClicked: root.offset++ }
+      IconButton { tokens: root.tokens; icon: "chevron-right"; rotation: 180; onClicked: root.offset-- }
+      IconButton { tokens: root.tokens; icon: "chevron-right"; onClicked: root.offset++ }
     }
   }
 
@@ -126,6 +126,7 @@ Column {
     }
     IconButton {
       id: accounts
+      tokens: root.tokens
       icon: "users"
       onClicked: Quickshell.execDetached(["fuze-settings", "accounts"])
     }

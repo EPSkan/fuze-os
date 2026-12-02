@@ -7,8 +7,8 @@ import qs.Commons
 Rectangle {
   id: root
 
-  readonly property var tokens: Settings.theme
-  readonly property var look: tokens.dock
+  required property var tokens
+  required property var look
   required property real settle
   required property var curve
   required property bool vertical

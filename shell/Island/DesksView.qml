@@ -15,7 +15,7 @@ import "../Commons/screens.js" as Screens
 Row {
   id: root
 
-  readonly property var tokens: Settings.theme
+  required property var tokens
   required property var monitor
   // The width the row may take: with many desks the thumbnails narrow rather than overflow.
   required property real room
@@ -47,6 +47,7 @@ Row {
     visible: false
 
     WallpaperView {
+      tokens: root.tokens
       file: Choice.desktopFile(Settings.all.appearance ?? {}, Screens.identity(root.monitor?.name ?? "", Hyprland.monitors.values),
         `${Quickshell.env("FUZE_PATH")}/wallpapers`)
       fit: Settings.all.appearance?.wallpaper_fit ?? "fill"
