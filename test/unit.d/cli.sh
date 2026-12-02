@@ -236,20 +236,18 @@ pass "cli: an empty XDG variable falls back to the home folder"
 : > "$log"
 stub pw-play ''
 stub wpctl ''
-export FUZE_PATH=$ROOT/rootfs/usr/share/fuze XDG_CONFIG_HOME=$stubs/sound XDG_STATE_HOME=$stubs/state
+export FUZE_PATH=$ROOT/rootfs/usr/share/fuze XDG_CONFIG_HOME=$stubs/sound
 fuze sound login || fail "cli: the login sound failed" "$(cat "$log")"
 grep -qx "pw-play $FUZE_PATH/sounds/login.ogg" "$log" && [[ $(head -n1 "$log") == "wpctl inspect @DEFAULT_AUDIO_SINK@" ]] || fail "cli: the login sound did not wait for an output, then play its file" "$(cat "$log")"
-[[ $(tail -n1 "$log") == "pw-play $FUZE_PATH/sounds/welcome.ogg" ]] || fail "cli: the first session was not welcomed after the login sound" "$(cat "$log")"
-: > "$log"
-fuze sound login || fail "cli: a second login sound failed" "$(cat "$log")"
-! grep -q welcome "$log" || fail "cli: the welcome played again" "$(cat "$log")"
+# The first session's welcome belongs to the shell's welcome screen (ADR 0072).
+! grep -q welcome "$log" || fail "cli: the login sound played the welcome" "$(cat "$log")"
 [[ -f $FUZE_PATH/sounds/login.ogg ]] || fail "cli: the login sound is not shipped"
 : > "$log"
 mkdir -p "$stubs/sound/fuze" && printf 'login = false\n' > "$stubs/sound/fuze/sound.toml"
 fuze sound login || fail "cli: a login sound turned off failed"
 [[ ! -s $log ]] || fail "cli: the login sound played while turned off" "$(cat "$log")"
 unset FUZE_PATH XDG_CONFIG_HOME XDG_STATE_HOME
-pass "cli: the login sound plays once on, never off, and welcomes the first session once"
+pass "cli: the login sound plays once on, never off, and leaves the welcome to the shell"
 
 # A desktop event plays its own line, nothing once the effects are off, and an unknown one fails.
 : > "$log"

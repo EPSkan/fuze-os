@@ -250,7 +250,8 @@ workspace_bounce = "slight"
 digit = 420
 # The password field shaking off a wrong password.
 shake = 250
-# The lock and login screens coming and going: the picture blurring and the glass appearing.
+# The lock and login screens coming and going: the picture blurring and the glass appearing. The
+# first session's welcome coming and going too.
 lock = 400
 # Idle, the screens fading to black before they turn off (and lock, behind the black): long
 # enough to notice and move, as a Mac dims before its display sleeps.
@@ -528,6 +529,13 @@ ink_opacity = 0.62
 digit_overlap = 7
 avatar = 72
 picker_avatar = 28
+
+# The first session's welcome (ADR 0072): each sentence stays this long, in milliseconds; the
+# picture this tall, as a share of the screen's height; the space between it and the words.
+[welcome]
+line_duration = 3000
+picture_share = 0.42
+gap = 24
 
 # Fuze's red, the default: the logo's #d31201 holds only 5.45 against white, under the 7 accent
 # text needs, so it is lightened in dark mode and darkened to the logo's dark ray in light mode.

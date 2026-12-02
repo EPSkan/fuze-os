@@ -38,6 +38,10 @@ Le paquet `fuze-app-icons` porte aussi deux dessins composés de ces marques, `b
 
 `fuze.png` de `rootfs/usr/share/fuze/wallpapers/3-le-pc/` et `4-le-colis/`, et les photos de `rootfs/usr/share/fuze/avatars/` sont des images des vidéos de Fuze III (chaîne YouTube @FuzeIII) et de captures de ses vidéos partagées sur r/FuzeLeVrai, recadrées ou détourées. Les étiquettes « LE PC » et « LE COLIS » sont dessinées avec les contours de Montserrat Black Italic (OFL 1.1, The Montserrat Project Authors). Ces photos sont l'image de Fuze III : elles ne sont pas sous la licence du code.
 
+## Image de l'accueil
+
+`rootfs/usr/share/fuze/welcome/notre.jpg` est le mème « Communist Bugs Bunny » (Know Your Meme), une image de Bugs Bunny, personnage de Warner Bros., sous la faucille et le marteau. Elle n'est pas sous la licence du code.
+
 ## Adwaita icons
 
 Le thème d'icônes Fuze (`/usr/share/icons/Fuze`) est produit à la construction du paquet par `packaging/stage` : les icônes de lieux d'Adwaita (projet GNOME, https://gitlab.gnome.org/GNOME/adwaita-icon-theme), passées en gris de même luminosité. Adwaita est sous licence LGPL 3 ou CC BY-SA 3.0, au choix ; ces versions modifiées gardent la même licence.

@@ -7,6 +7,7 @@ import qs.Dock
 import qs.Island
 import qs.Lock
 import qs.Wallpaper
+import qs.Welcome
 import "Island/status.js" as Status
 
 // The Fuze OS desktop shell: one bar per screen (ADR 0009). Started by fuze-shell.service.
@@ -83,6 +84,14 @@ ShellRoot {
     active: (Settings.ready && I18n.ready)
 
     Lock {
+      tokens: Settings.theme
+    }
+  }
+
+  LazyLoader {
+    active: (Settings.ready && I18n.ready)
+
+    Welcome {
       tokens: Settings.theme
     }
   }

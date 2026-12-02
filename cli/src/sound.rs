@@ -328,15 +328,7 @@ pub fn run(action: SoundAction) -> Result<(), Box<dyn std::error::Error>> {
                 thread::sleep(OUTPUT_POLL);
                 waited += OUTPUT_POLL;
             }
-            play(&sound)?;
-            // An account's first session is a new PC's: Fuze shows it off once, then never again.
-            let welcomed = fuze::xdg_dir("XDG_STATE_HOME", ".local/state").join("fuze/welcomed");
-            if !welcomed.exists() {
-                effect(Event::Welcome)?;
-                fs::create_dir_all(welcomed.parent().unwrap_or(&welcomed))?;
-                fs::write(&welcomed, "")?;
-            }
-            Ok(())
+            play(&sound)
         }
         SoundAction::Play { event } => effect(event),
     }

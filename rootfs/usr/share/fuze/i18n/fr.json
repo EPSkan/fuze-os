@@ -1229,5 +1229,10 @@
   "'{app}' is not installed with packages": "« {app} » ne s'installe pas par des paquets",
   "Nearby networks": "Réseaux à proximité",
   "Bring a wired port up or down (its device, as `list` names it)": "Activer ou couper un port filaire (son périphérique, tel que `list` le nomme)",
-  "'{device}' is not a wired port": "« {device} » n'est pas un port filaire"
+  "'{device}' is not a wired port": "« {device} » n'est pas un port filaire",
+  "Welcome to OUR OS": "Bienvenue sur NOTRE OS",
+  "Getting OUR desktop ready.": "Nous préparons NOTRE bureau.",
+  "Your files are becoming OUR files.": "Vos fichiers deviennent NOS fichiers.",
+  "This can take a few minutes. OUR minutes.": "Ça peut prendre quelques minutes. NOS minutes.",
+  "Welcome, comrade.": "Bienvenue, camarade."
 }
