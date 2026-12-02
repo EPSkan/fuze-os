@@ -35,78 +35,58 @@ pub fn connect(
     contacts: bool,
 ) -> Result<(String, Json)> {
     let secret = client_secret()?;
-    let (configuration, _) = crate::config::Store::from_env().export()?;
-    let theme = &configuration["theme"];
-    let success_page = browser::confirmation(theme, true)?;
-    let failure_page = browser::confirmation(theme, false)?;
-    let listener = TcpListener::bind(("127.0.0.1", 0))?;
-    listener.set_nonblocking(true)?;
-    let redirect = format!(
-        "http://127.0.0.1:{}/oauth2/callback",
-        listener.local_addr()?.port()
-    );
     let client = BasicClient::new(ClientId::new(client_id.to_owned()))
         .set_client_secret(secret)
         .set_auth_type(AuthType::RequestBody)
         .set_auth_uri(AuthUrl::new(AUTH_URL.into())?)
-        .set_token_uri(TokenUrl::new(TOKEN_URL.into())?)
-        .set_redirect_uri(RedirectUrl::new(redirect)?);
-    let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (url, state) = client
-        .authorize_url(CsrfToken::new_random)
-        .set_pkce_challenge(challenge)
-        .add_extra_param("access_type", "offline")
-        .add_extra_param("prompt", "consent")
-        .add_scopes(
-            requested_scopes(calendars, contacts)
-                .into_iter()
-                .map(|scope| Scope::new(scope.into())),
-        )
-        .url();
-    let mut browser = browser::open(url.as_str())?;
-    let (code, mut stream) = callback(&listener, &state, CALLBACK_TIMEOUT, &failure_page, || {
-        browser.closed()
-    })?;
-    drop(listener);
-    let result = (|| -> Result<(String, Json)> {
-        let token = client
-            .exchange_code(AuthorizationCode::new(code))
-            .set_pkce_verifier(verifier)
-            .request(http)
-            .map_err(|_| tr("Google refused the authorization code"))?;
-        let refresh = token
-            .refresh_token()
-            .ok_or_else(|| tr("Google did not return offline access; reconnect the account"))?;
-        let granted = token
-            .scopes()
-            .map(|s| s.iter().map(|s| s.as_str()).collect::<Vec<_>>())
-            .unwrap_or_default();
-        for scope in requested_scopes(calendars, contacts) {
-            if !granted.contains(&scope) {
-                return Err(tr("The requested Google permissions were not granted").into());
-            }
-        }
-        let identity = http::json(
-            http.get("https://www.googleapis.com/oauth2/v2/userinfo")
-                .bearer_auth(token.access_token().secret())
-                .send()?,
-        )?;
-        let email = identity["email"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| tr("Google did not identify the account"))?;
-        Ok((email.to_owned(), json!({"refresh_token":refresh.secret()})))
-    })();
-    respond(
-        &mut stream,
-        result.is_ok(),
-        if result.is_ok() {
-            &success_page
-        } else {
-            &failure_page
+        .set_token_uri(TokenUrl::new(TOKEN_URL.into())?);
+    loopback(
+        |redirect| {
+            let client = client.set_redirect_uri(RedirectUrl::new(redirect)?);
+            let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
+            let (url, state) = client
+                .authorize_url(CsrfToken::new_random)
+                .set_pkce_challenge(challenge)
+                .add_extra_param("access_type", "offline")
+                .add_extra_param("prompt", "consent")
+                .add_scopes(
+                    requested_scopes(calendars, contacts)
+                        .into_iter()
+                        .map(|scope| Scope::new(scope.into())),
+                )
+                .url();
+            Ok((url, state, (client, verifier)))
         },
-    )?;
-    result
+        |(client, verifier), code| {
+            let token = client
+                .exchange_code(AuthorizationCode::new(code))
+                .set_pkce_verifier(verifier)
+                .request(http)
+                .map_err(|_| tr("Google refused the authorization code"))?;
+            let refresh = token
+                .refresh_token()
+                .ok_or_else(|| tr("Google did not return offline access; reconnect the account"))?;
+            let granted = token
+                .scopes()
+                .map(|s| s.iter().map(|s| s.as_str()).collect::<Vec<_>>())
+                .unwrap_or_default();
+            for scope in requested_scopes(calendars, contacts) {
+                if !granted.contains(&scope) {
+                    return Err(tr("The requested Google permissions were not granted").into());
+                }
+            }
+            let identity = http::json(
+                http.get("https://www.googleapis.com/oauth2/v2/userinfo")
+                    .bearer_auth(token.access_token().secret())
+                    .send()?,
+            )?;
+            let email = identity["email"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| tr("Google did not identify the account"))?;
+            Ok((email.to_owned(), json!({"refresh_token":refresh.secret()})))
+        },
+    )
 }
 fn requested_scopes(calendars: bool, contacts: bool) -> Vec<&'static str> {
     let mut scopes = vec!["https://www.googleapis.com/auth/userinfo.email"];
@@ -121,7 +101,40 @@ fn requested_scopes(calendars: bool, contacts: bool) -> Vec<&'static str> {
     }
     scopes
 }
-pub(super) fn callback(
+/// Shared by Google and Microsoft: `authorize` builds the consent URL for the loopback redirect,
+/// `exchange` turns the returned code into the account email and its secret.
+pub(super) fn loopback<P>(
+    authorize: impl FnOnce(String) -> Result<(reqwest::Url, CsrfToken, P)>,
+    exchange: impl FnOnce(P, String) -> Result<(String, Json)>,
+) -> Result<(String, Json)> {
+    let (configuration, _) = crate::config::Store::from_env().export()?;
+    let theme = &configuration["theme"];
+    let success_page = browser::confirmation(theme, true)?;
+    let failure_page = browser::confirmation(theme, false)?;
+    let listener = TcpListener::bind(("127.0.0.1", 0))?;
+    listener.set_nonblocking(true)?;
+    let (url, state, pending) = authorize(format!(
+        "http://127.0.0.1:{}/oauth2/callback",
+        listener.local_addr()?.port()
+    ))?;
+    let mut browser = browser::open(url.as_str())?;
+    let (code, mut stream) = callback(&listener, &state, CALLBACK_TIMEOUT, &failure_page, || {
+        browser.closed()
+    })?;
+    drop(listener);
+    let result = exchange(pending, code);
+    respond(
+        &mut stream,
+        result.is_ok(),
+        if result.is_ok() {
+            &success_page
+        } else {
+            &failure_page
+        },
+    )?;
+    result
+}
+fn callback(
     listener: &TcpListener,
     state: &CsrfToken,
     timeout: Duration,
@@ -160,7 +173,7 @@ pub(super) fn callback(
     }
     Err(tr("Authorization timed out; try connecting again").into())
 }
-pub(super) fn respond(stream: &mut TcpStream, success: bool, body: &str) -> Result<()> {
+fn respond(stream: &mut TcpStream, success: bool, body: &str) -> Result<()> {
     let status = if success { "200 OK" } else { "400 Bad Request" };
     stream.set_write_timeout(Some(Duration::from_secs(2)))?;
     // Closing the tab early must not discard a completed grant.

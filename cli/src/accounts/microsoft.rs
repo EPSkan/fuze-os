@@ -2,8 +2,8 @@
 //! no secret, PKCE protects the code exchange, through the same loopback receiver as Google. Graph
 //! expands recurrences itself (calendarView), in UTC as asked.
 
-use super::google::{callback, respond};
-use super::{Result, browser, http, text};
+use super::google::loopback;
+use super::{Result, http, text};
 use fuze::i18n::tr;
 use oauth2::{
     AuthUrl, AuthorizationCode, ClientId, CsrfToken, PkceCodeChallenge, RedirectUrl, RefreshToken,
@@ -11,13 +11,11 @@ use oauth2::{
 };
 use reqwest::blocking::Client;
 use serde_json::{Value as Json, json};
-use std::{net::TcpListener, time::Duration};
 
 const AUTH_URL: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 const TOKEN_URL: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 const GRAPH: &str = "https://graph.microsoft.com/v1.0/";
 const SCOPES: [&str; 3] = ["offline_access", "User.Read", "Calendars.Read"];
-const CALLBACK_TIMEOUT: Duration = Duration::from_secs(600);
 
 fn client_id(id: &str) -> Result<ClientId> {
     if id.is_empty() {
@@ -30,64 +28,44 @@ fn client_id(id: &str) -> Result<ClientId> {
 
 pub fn connect(http: &Client, id: &str) -> Result<(String, Json)> {
     let id = client_id(id)?;
-    let (configuration, _) = crate::config::Store::from_env().export()?;
-    let theme = &configuration["theme"];
-    let success_page = browser::confirmation(theme, true)?;
-    let failure_page = browser::confirmation(theme, false)?;
-    let listener = TcpListener::bind(("127.0.0.1", 0))?;
-    listener.set_nonblocking(true)?;
-    let redirect = format!(
-        "http://127.0.0.1:{}/oauth2/callback",
-        listener.local_addr()?.port()
-    );
     let client = BasicClient::new(id)
         .set_auth_uri(AuthUrl::new(AUTH_URL.into())?)
-        .set_token_uri(TokenUrl::new(TOKEN_URL.into())?)
-        .set_redirect_uri(RedirectUrl::new(redirect)?);
-    let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (url, state) = client
-        .authorize_url(CsrfToken::new_random)
-        .set_pkce_challenge(challenge)
-        .add_extra_param("prompt", "select_account")
-        .add_scopes(SCOPES.map(|scope| Scope::new(scope.into())))
-        .url();
-    let mut browser = browser::open(url.as_str())?;
-    let (code, mut stream) = callback(&listener, &state, CALLBACK_TIMEOUT, &failure_page, || {
-        browser.closed()
-    })?;
-    drop(listener);
-    let result = (|| -> Result<(String, Json)> {
-        let token = client
-            .exchange_code(AuthorizationCode::new(code))
-            .set_pkce_verifier(verifier)
-            .request(http)
-            .map_err(|_| tr("Microsoft refused the authorization code"))?;
-        let refresh = token
-            .refresh_token()
-            .ok_or_else(|| tr("Microsoft did not return offline access; reconnect the account"))?;
-        let me = http::json(
-            http.get(format!("{GRAPH}me"))
-                .query(&[("$select", "mail,userPrincipalName")])
-                .bearer_auth(token.access_token().secret())
-                .send()?,
-        )?;
-        let email = me["mail"]
-            .as_str()
-            .or_else(|| me["userPrincipalName"].as_str())
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| tr("Microsoft did not identify the account"))?;
-        Ok((email.to_owned(), json!({"refresh_token":refresh.secret()})))
-    })();
-    respond(
-        &mut stream,
-        result.is_ok(),
-        if result.is_ok() {
-            &success_page
-        } else {
-            &failure_page
+        .set_token_uri(TokenUrl::new(TOKEN_URL.into())?);
+    loopback(
+        |redirect| {
+            let client = client.set_redirect_uri(RedirectUrl::new(redirect)?);
+            let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
+            let (url, state) = client
+                .authorize_url(CsrfToken::new_random)
+                .set_pkce_challenge(challenge)
+                .add_extra_param("prompt", "select_account")
+                .add_scopes(SCOPES.map(|scope| Scope::new(scope.into())))
+                .url();
+            Ok((url, state, (client, verifier)))
         },
-    )?;
-    result
+        |(client, verifier), code| {
+            let token = client
+                .exchange_code(AuthorizationCode::new(code))
+                .set_pkce_verifier(verifier)
+                .request(http)
+                .map_err(|_| tr("Microsoft refused the authorization code"))?;
+            let refresh = token.refresh_token().ok_or_else(|| {
+                tr("Microsoft did not return offline access; reconnect the account")
+            })?;
+            let me = http::json(
+                http.get(format!("{GRAPH}me"))
+                    .query(&[("$select", "mail,userPrincipalName")])
+                    .bearer_auth(token.access_token().secret())
+                    .send()?,
+            )?;
+            let email = me["mail"]
+                .as_str()
+                .or_else(|| me["userPrincipalName"].as_str())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| tr("Microsoft did not identify the account"))?;
+            Ok((email.to_owned(), json!({"refresh_token":refresh.secret()})))
+        },
+    )
 }
 
 /// A fresh access token, and the secret to keep: Microsoft hands a new refresh token each time.
