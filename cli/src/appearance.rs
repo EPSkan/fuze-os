@@ -341,6 +341,11 @@ fn gtk_theme(mode: &str) -> String {
     }
 }
 
+/// A view inside a GTK 3 sidebar paints the view color over it: the places of Files (Nemo) are a
+/// tree view in a `.sidebar` box. Rows not selected take the sidebar color.
+const GTK3_SIDEBAR_VIEW: &str =
+    ".sidebar .view:not(:selected) { background-color: @sidebar_bg_color; }\n";
+
 /// The GTK 3 stylesheet of our theme for one mode: adw-gtk3 (its stylesheet at `base`) with the
 /// named colors of that palette on top.
 pub fn gtk3_stylesheet(theme: &Json, mode: &str, base: &Path) -> Result<String, String> {
@@ -349,7 +354,7 @@ pub fn gtk3_stylesheet(theme: &Json, mode: &str, base: &Path) -> Result<String, 
         format!("@define-color {name} {value};\n")
     })?;
     Ok(format!(
-        "{HEADER}@import url(\"file://{}\");\n{defines}{}",
+        "{HEADER}@import url(\"file://{}\");\n{defines}{GTK3_SIDEBAR_VIEW}{}",
         base.display(),
         crate::windows::stylesheet(theme, Some(mode))?
     ))
@@ -739,6 +744,9 @@ mod tests {
             )
         );
         assert!(gtk3.contains("@define-color view_bg_color #1a1a1a;"));
+        assert!(
+            gtk3.contains(".sidebar .view:not(:selected) { background-color: @sidebar_bg_color; }")
+        );
         // Qt's Base (views) and Window roles, 10th and 11th.
         let qt = qt_colors(&settings("dark")).unwrap();
         let active: Vec<&str> = qt
