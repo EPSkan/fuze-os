@@ -12,7 +12,7 @@ cp -a "$ROOT/rootfs/usr/share/fuze/hypr" "$scratch/hypr"
 touch "$scratch/hypr/hyprbars.so"
 FUZE_PATH=$scratch lua - <<'LUA'
 package.path = os.getenv("FUZE_PATH") .. "/hypr/?.lua;" .. package.path
-local handlers, moved, buttons, focused, configured = {}, {}, {}, nil, nil
+local handlers, moved, buttons, focused, configured, shown = {}, {}, {}, nil, nil, nil
 local window = { address = "0x12", mapped = true, workspace = { name = "7", config_name = "7" }, monitor = {}, tags = { "existing-tag" } }
 local plugin = { load = function() end, hyprbars = { add_button = function(button) buttons[#buttons + 1] = button.icon end } }
 hl = {
@@ -20,7 +20,7 @@ hl = {
   on = function(event, callback) handlers[event] = callback end,
   get_window = function() return window end,
   get_active_window = function() return window end,
-  get_active_special_workspace = function() return nil end,
+  get_active_special_workspace = function() return shown and { name = shown } end,
   dsp = {
     window = { tag = function(args) return function()
       local name = args.tag:sub(2)
@@ -37,6 +37,9 @@ hl = {
       window.workspace.config_name = args.workspace
     end end },
     focus = function(args) return function() focused = args.window end end,
+    workspace = { toggle_special = function(name) return function()
+      shown = shown ~= "special:" .. name and "special:" .. name or nil
+    end end },
   },
   dispatch = function(dispatcher) dispatcher() end,
 }
@@ -92,8 +95,10 @@ api.minimize()
 api.activate("address:0x12")
 assert(moved[7] == "name:3.14")
 api.minimize()
+-- Focusing a minimized window shows its hidden workspace before the window leaves it.
+shown = "special:minimized"
 handlers["window.active"](window)
-assert(moved[9] == "name:3.14")
+assert(moved[9] == "name:3.14" and shown == nil)
 handlers["window.active"](nil)
 handlers["window.active"]({ mapped = false })
 handlers["window.active"]({})

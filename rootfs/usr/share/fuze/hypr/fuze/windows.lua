@@ -49,6 +49,11 @@ function M.setup(settings)
       hl.dispatch(hl.dsp.window.tag({ window = window, tag = "-" .. tag }))
       if window.workspace.name == "special:minimized" then
         hl.dispatch(hl.dsp.window.move({ window = window, workspace = saved, follow = false }))
+        -- Focusing a minimized window shows its hidden workspace first: left open, it dims the screen.
+        local shown = hl.get_active_special_workspace(window.monitor)
+        if shown and shown.name == "special:minimized" then
+          hl.dispatch(hl.dsp.workspace.toggle_special("minimized"))
+        end
       end
     end
     hl.dispatch(hl.dsp.focus({ window = window }))
