@@ -144,15 +144,10 @@ pub fn run(action: AccountsAction) -> Result<()> {
         AccountsAction::OpenFile => {
             let path = store.user_path("accounts");
             fs::create_dir_all(path.parent().expect("a configuration directory"))?;
-            match fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
-                Ok(_) => {}
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-                Err(error) => return Err(error.into()),
-            }
+            fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(&path)?;
             if !std::process::Command::new("xdg-open")
                 .arg(path)
                 .stdout(std::process::Stdio::null())
