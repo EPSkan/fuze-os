@@ -11,21 +11,21 @@ pixels() {
 
 class=be.fuze.controls
 before=$(addresses "$class")
-files_before=$(addresses nemo)
+settings_before=$(addresses be.fuze.Settings)
 cleanup() {
   if (( $? != 0 )); then
     "$ROOT/tools/vm" shot "$ROOT/build/window-controls-failure.png" >/dev/null 2>&1 || true
   fi
   "$ROOT/tools/vm" button left up >/dev/null 2>&1 || true
   close_new "$class" "$before" >/dev/null 2>&1 || true
-  close_new nemo "$files_before" >/dev/null 2>&1 || true
+  close_new be.fuze.Settings "$settings_before" >/dev/null 2>&1 || true
   close_new be.fuze.controls-browser "" >/dev/null 2>&1 || true
   # shellcheck disable=SC2016
   vm 'for key in enabled pinned show_running show_trash magnification autohide position; do fuze config reset dock.$key; done; fuze config reset theme.window.decoration; fuze config reset theme.window.control_style; fuze config reset theme.animation.enabled; hyprctl eval "hl.config({ binds = { drag_threshold = 0 } })"' >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-vm 'fuze config set theme.animation.enabled false; fuze config set theme.window.decoration macos; fuze config set dock.enabled true; fuze config set dock.position bottom; fuze config set dock.autohide false; fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.magnification 1; fuze config set dock.pinned "[\"nemo\"]"; hyprctl dispatch "hl.dsp.focus({ workspace = 16 })" >/dev/null'
+vm 'fuze config set theme.animation.enabled false; fuze config set theme.window.decoration macos; fuze config set dock.enabled true; fuze config set dock.position bottom; fuze config set dock.autohide false; fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.magnification 1; fuze config set dock.pinned "[\"be.fuze.Settings\"]"; hyprctl dispatch "hl.dsp.focus({ workspace = 16 })" >/dev/null'
 vm "hyprctl dispatch 'hl.dsp.exec_cmd(\"uwsm app -- ghostty --class=$class --title=Fuze-controls-test\")' >/dev/null"
 wait_for true "hyprctl clients -j | jq 'any(.[]; .class == \"$class\")'" 60 || fail "controls: terminal did not open"
 address=$(addresses "$class" | tail -n1)
@@ -108,17 +108,17 @@ region="$(( x + width - close_center - icon / 2 )),$(( y - bar_height / 2 - icon
 "$ROOT/tools/vm" click $(( x + width - close_center )) $(( y - bar_height / 2 ))
 wait_for 0 "hyprctl clients -j | jq '[.[] | select(.address == \"$address\")] | length'" || fail "controls: the server close button did nothing"
 
-vm 'fuze config set theme.window.decoration macos; hyprctl eval "hl.config({ binds = { drag_threshold = 0 } })"; hyprctl eval "fuze.pads.toggle(\"files\")"' >/dev/null
-wait_for true "hyprctl clients -j | jq 'any(.[]; .class == \"nemo\")'" 60 || fail "controls: Files did not open"
-files=$(addresses nemo | tail -n1)
-files_client="hyprctl clients -j | jq '.[] | select(.address == \"$files\")'"
-[[ $(vm "hyprctl -j decorations address:$files | jq '[.[] | select(.decorationName == \"Hyprbar\")] | length'") == 0 ]] \
-  || fail "controls: Files has two title bars"
+vm 'fuze config set theme.window.decoration macos; hyprctl eval "hl.config({ binds = { drag_threshold = 0 } })"; hyprctl dispatch "hl.dsp.exec_cmd(\"uwsm app -- fuze-settings\")"' >/dev/null
+wait_for true "hyprctl clients -j | jq 'any(.[]; .class == \"be.fuze.Settings\")'" 60 || fail "controls: Settings did not open"
+settings=$(addresses be.fuze.Settings | tail -n1)
+settings_client="hyprctl clients -j | jq '.[] | select(.address == \"$settings\")'"
+[[ $(vm "hyprctl -j decorations address:$settings | jq '[.[] | select(.decorationName == \"Hyprbar\")] | length'") == 0 ]] \
+  || fail "controls: Settings has two title bars"
 close_center=$(( button_margin + button_size / 2 ))
-workspace=$(vm "$files_client | jq -r .workspace.name")
-read -r x y < <(vm "$files_client | jq -r '\"\(.at[0]) \(.at[1])\"'")
+workspace=$(vm "$settings_client | jq -r .workspace.name")
+read -r x y < <(vm "$settings_client | jq -r '\"\(.at[0]) \(.at[1])\"'")
 "$ROOT/tools/vm" click $(( x + close_center + button_size + button_gap )) $(( y + 24 ))
-wait_for special:minimized "$files_client | jq -r .workspace.name" || fail "controls: the native minimize button did nothing"
+wait_for special:minimized "$settings_client | jq -r .workspace.name" || fail "controls: the native minimize button did nothing"
 vm 'hyprctl reload; systemctl --user restart fuze-shell' >/dev/null
 layers="hyprctl layers -j | jq '[.. | objects | select(.namespace? == \"fuze-dock\")] | length'"
 wait_for 1 "$layers" 60 || fail "controls: dock did not return after restart"
@@ -127,8 +127,8 @@ size=$(vm 'fuze config get dock.icon_size')
 padding=$(vm 'fuze config get theme.dock.padding')
 margin=$(vm 'fuze config get theme.window.gap_outer')
 "$ROOT/tools/vm" click $(( width / 2 )) $(( height - margin - padding - size / 2 ))
-wait_for "$workspace" "$files_client | jq -r .workspace.name" || fail "controls: dock did not restore Files to its workspace"
-wait_for "$files" 'hyprctl activewindow -j | jq -r .address' || fail "controls: restored Files did not receive focus"
+wait_for "$workspace" "$settings_client | jq -r .workspace.name" || fail "controls: dock did not restore Settings to its workspace"
+wait_for "$settings" 'hyprctl activewindow -j | jq -r .address' || fail "controls: restored Settings did not receive focus"
 vm 'fuze config set theme.window.control_style colored' >/dev/null
 profile=$(vm 'mktemp -d /tmp/fuze-controls-browser.XXXXXX')
 vm "hyprctl dispatch 'hl.dsp.exec_cmd(\"uwsm app -- brave --class=be.fuze.controls-browser --user-data-dir=$profile --password-store=basic --disable-features=BraveP3A --new-window about:blank\")'" >/dev/null

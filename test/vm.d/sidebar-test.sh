@@ -6,8 +6,6 @@ cleanup() { vm 'nemo -q; fuze config reset appearance.mode' >/dev/null 2>&1 || t
 trap cleanup EXIT
 vm 'nemo -q; nohup nemo >/tmp/fuze-sidebar-test.log 2>&1 &'
 wait_for 1 "$(count_of nemo)" || fail "sidebar: Files did not open"
-shown=$(vm 'hyprctl monitors -j | jq -r ".[0].specialWorkspace.name"')
-[[ $shown == special:files ]] || vm 'hyprctl dispatch '\''hl.dsp.workspace.toggle_special("files")'\''' >/dev/null
 vm 'hyprctl dispatch '\''hl.dsp.focus({window="class:nemo"})'\''' >/dev/null
 read -r x y width height < <(vm 'hyprctl activewindow -j | jq -r "[.at[0], .at[1], .size[0], .size[1]] | @tsv"')
 pixel="grim -g '$(( x + 60 )),$(( y + height * 3 / 4 )) 1x1' -t ppm - | tail -c 3 | od -An -v -tu1 | xargs"
