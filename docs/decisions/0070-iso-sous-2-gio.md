@@ -1,4 +1,4 @@
-# 0069 Une ISO en un seul fichier : un système live réduit à l'installateur
+# 0070 Une ISO en un seul fichier : un système live réduit à l'installateur
 
 Date : 02/12/2026.
 

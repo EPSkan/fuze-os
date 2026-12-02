@@ -13,7 +13,7 @@ Date : 01/12/2026.
 - Une clé ed25519 de signature, `ELIØ <251604241+EPSkan@users.noreply.github.com>`, sans date d'expiration : une clé expirée bloquerait les mises à jour des machines installées tant qu'aucun paquet de trousseau ne leur apporte sa prolongation. La clé privée reste sur le poste du mainteneur ; la clé publique est `packaging/fuze.asc`. `install/run` lui fait confiance dès que le dépôt est signé, l'ISO la reçoit de `tools/iso`.
 - `tools/release repo` construit les paquets (`tools/package`), les signe et les téléverse : les paquets d'abord, l'index ensuite, puis il retire ce qu'ils remplacent. Une machine qui se met à jour pendant l'envoi lit l'ancien index, dont les fichiers sont encore là.
 - `tools/release iso <version>` assemble le dépôt hors ligne de l'installateur (nos paquets signés, ceux d'Arch avec les signatures de l'index d'Arch), lance `tools/iso` en root avec la release `repo-x86_64` comme adresse des mises à jour, signe l'image, écrit sa somme SHA-256 et publie la release `v<version>`.
-- Un fichier de release ne dépasse pas 2 Gio : l'image tient dessous, en un seul fichier (ADR 0069), et l'outil refuse d'en publier une plus grosse.
+- Un fichier de release ne dépasse pas 2 Gio : l'image tient dessous, en un seul fichier (ADR 0070), et l'outil refuse d'en publier une plus grosse.
 
 ## Conséquences
 
