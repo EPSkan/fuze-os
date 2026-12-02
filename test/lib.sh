@@ -37,9 +37,13 @@ fail() {
   exit 1
 }
 
-# Tracked files plus new files not yet added, so the pre-commit hook sees everything.
+# Tracked files plus new files not yet added, so the pre-commit hook sees everything, minus the
+# ones deleted but not yet staged.
 repo_files() {
-  git -C "$ROOT" ls-files --cached --others --exclude-standard "$@" | sort -u
+  local file
+  while IFS= read -r file; do
+    [[ ! -f $ROOT/$file ]] || echo "$file"
+  done < <(git -C "$ROOT" ls-files --cached --others --exclude-standard "$@" | sort -u)
 }
 
 # git grep over the same files. Only "no match" passes quietly: a bad pattern or pathspec fails.
@@ -54,7 +58,6 @@ build_fuze() {
 bash_files() {
   local file
   while IFS= read -r file; do
-    [[ -f $ROOT/$file ]] || continue
     case $file in
       migrations/*.sh | install/*.sh | test/lib.sh | test/*/lib.sh) echo "$file" ;;
       *) [[ $(head -n1 "$ROOT/$file" | tr -d '\0') == "#!/bin/bash"* ]] && echo "$file" ;;

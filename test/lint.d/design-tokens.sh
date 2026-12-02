@@ -14,7 +14,6 @@ while IFS= read -r file; do
   # picture: their colors are not the interface's.
   [[ $file == rootfs/usr/share/fuze/wallpapers/*.svg || $file == rootfs/usr/share/fuze/brand/didier.svg ]] && continue
   [[ $file == cli/* && $file != cli/src/appearance.rs ]] && continue
-  [[ -f $ROOT/$file ]] || continue
   found=$(LC_ALL=C sed '/^#\[cfg(test)\]/,$d' "$ROOT/$file" | grep -InE "$pattern" | sed "s|^|$file:|") || true
   [[ -n $found ]] && hits+="$found"$'\n'
 done < <(repo_files .)

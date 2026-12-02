@@ -9,7 +9,6 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../lib.sh"
 
 hits=""
 while IFS= read -r file; do
-  [[ -f $ROOT/$file ]] || continue
   grep -qE 'Behavior on (width|height|size|implicitWidth|implicitHeight)\b' "$ROOT/$file" || continue
   found=$(awk -v file="$file" '
     {

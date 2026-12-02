@@ -5,7 +5,6 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/../lib.sh"
 
 count=0
 while IFS= read -r file; do
-  [[ -f $ROOT/$file ]] || continue
   [[ $(basename "$file") =~ ^[0-9]{10}\.sh$ ]] || fail "$file must be named <unix-timestamp>.sh"
   [[ ! -x $ROOT/$file ]] || fail "$file must be mode 0644"
   first=$(head -n1 "$ROOT/$file")

@@ -7,7 +7,6 @@ for asset in fuze-logo.svg fuze-head.svg; do
   canonical=rootfs/usr/share/fuze/brand/$asset
   [[ -s $ROOT/$canonical ]] || fail "brand: missing canonical $asset"
   while IFS= read -r file; do
-    [[ -f $ROOT/$file ]] || continue
     [[ $file == "$canonical" ]] || fail "brand: duplicate artwork $file"
   done < <(repo_files "*$asset")
 done

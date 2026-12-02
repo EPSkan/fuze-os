@@ -21,7 +21,6 @@ declare -A grown_past=(
 
 hits=""
 while IFS= read -r file; do
-  [[ -f $ROOT/$file ]] || continue
   lines=$(wc -l < "$ROOT/$file")
   limit=$LIMIT
   [[ $file == bin/* ]] && limit=$SCRIPT_LIMIT
