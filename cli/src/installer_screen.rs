@@ -370,38 +370,27 @@ pub fn render(
     match page {
         Page::Progress { .. } => {}
         Page::Confirm { yes, labels, .. } => {
-            button(
-                frame,
-                theme,
-                &mut targets,
-                left,
-                Line::styled(
-                    labels[0].to_owned(),
-                    if !*yes {
-                        Style::default().add_modifier(Modifier::UNDERLINED)
-                    } else {
-                        Style::default()
-                    },
-                ),
-                false,
-                Hit::No,
-            );
-            button(
-                frame,
-                theme,
-                &mut targets,
-                right,
-                Line::styled(
-                    labels[1].to_owned(),
-                    if *yes {
-                        Style::default().add_modifier(Modifier::UNDERLINED)
-                    } else {
-                        Style::default()
-                    },
-                ),
-                true,
-                Hit::Yes,
-            );
+            for (area, label, primary, focused, hit) in [
+                (left, labels[0], false, !*yes, Hit::No),
+                (right, labels[1], true, *yes, Hit::Yes),
+            ] {
+                button(
+                    frame,
+                    theme,
+                    &mut targets,
+                    area,
+                    Line::styled(
+                        label.to_owned(),
+                        if focused {
+                            Style::default().add_modifier(Modifier::UNDERLINED)
+                        } else {
+                            Style::default()
+                        },
+                    ),
+                    primary,
+                    hit,
+                );
+            }
         }
         Page::Message { button: label, .. } => button(
             frame,
