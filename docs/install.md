@@ -4,22 +4,19 @@
 
 Prérequis : un Arch Linux de base démarré, avec un compte utilisateur membre de `wheel`, le réseau, et `git`.
 
-1. Récupérer le dépôt et construire le paquet `fuze` (en utilisateur, pas en root) :
+1. Récupérer le dépôt :
    ```sh
-   git clone <dépôt local de Fuze OS> fuze-os && cd fuze-os
-   sudo pacman -S --needed base-devel cargo librsvg gtk4 libadwaita
-   (cd packaging/fuze && FUZE_BUILD=$(date +%s) FUZE_SRC=$PWD/../.. PKGDEST=$PWD/../../build/repo makepkg -d)
-   repo-add build/repo/fuze.db.tar.gz build/repo/fuze-*.pkg.tar.*
+   git clone https://github.com/EPSkan/fuze-os && cd fuze-os
    ```
-2. Installer, en root, depuis ce dépôt local :
+2. Installer, en root, depuis le dépôt de paquets signé (ADR 0068) :
    ```sh
-   sudo install/run --repo "file://$PWD/build/repo" --unsigned
+   sudo install/run --repo 'https://github.com/EPSkan/fuze-os/releases/download/repo-$arch'
    ```
 3. Redémarrer : écran de démarrage Fuze, puis écran de connexion.
 
-`install/run` ajoute le dépôt à pacman, installe `packaging/packages.common` et `packaging/packages.<arch>`, lance les étapes de `install/*.sh`, active les services de `packaging/services.*`, ajoute `packaging/kernel-cmdline` à systemd-boot ou GRUB, puis reconstruit l'initramfs. Il est idempotent : le relancer ne casse rien.
+`install/run` ajoute le dépôt à pacman, avant ceux d'Arch, et fait confiance à la clé qui le signe (`packaging/fuze.asc`). Il installe ensuite `packaging/packages.common` et `packaging/packages.<arch>`, lance les étapes de `install/*.sh`, active les services de `packaging/services.*`, ajoute `packaging/kernel-cmdline` à systemd-boot ou GRUB, puis reconstruit l'initramfs. Il est idempotent : le relancer ne casse rien. `fuze update` lit ensuite le même dépôt.
 
-Un dépôt de paquets hébergé et signé remplacera l'étape 1 (`--repo https://…`, sans `--unsigned`).
+Pour installer ses propres paquets, construits par `tools/package` dans `build/repo` : `sudo install/run --repo "file://$PWD/build/repo" --unsigned`.
 
 ## Sur Mac (VM)
 
@@ -27,7 +24,7 @@ Le lanceur Mac embarquera l'image. En attendant, l'image de développement se co
 
 ## Depuis une clé USB sur PC
 
-En préparation (ADR 0039). L'ISO se construit avec `tools/iso` (ADR 0049), en root sur un Arch x86_64 avec archiso, à partir d'un dépôt signé qui contient tous les paquets ; elle démarre en UEFI droit sur l'installateur. Construite et démarrée le 24/11/2026 dans QEMU (UEFI, OVMF) depuis un dépôt local signé de 603 paquets : elle ouvre l'installateur et vérifie le support ; une installation menée jusqu'au bout a redémarré seule sur le bureau, son de connexion compris. Le démarrage USB et optique sur un vrai PC reste à éprouver. L'installateur est une TUI Rust avec Ratatui, utilisable au clavier ou à la souris, avec une recherche intégrée. Le navigateur affiche le même programme dans un terminal ttyd, avec des disques fictifs :
+En préparation (ADR 0039). L'ISO se construit avec `tools/iso` (ADR 0049), en root sur un Arch x86_64 avec archiso, à partir d'un dépôt signé qui contient tous les paquets ; elle démarre en UEFI droit sur l'installateur. `tools/release iso <version>` l'assemble avec le dépôt signé et la publie dans la release `v<version>`, en morceaux à recoller (ADR 0068). Construite et démarrée le 24/11/2026 dans QEMU (UEFI, OVMF) depuis un dépôt local signé de 603 paquets : elle ouvre l'installateur et vérifie le support ; une installation menée jusqu'au bout a redémarré seule sur le bureau, son de connexion compris. Le démarrage USB et optique sur un vrai PC reste à éprouver. L'installateur est une TUI Rust avec Ratatui, utilisable au clavier ou à la souris, avec une recherche intégrée. Le navigateur affiche le même programme dans un terminal ttyd, avec des disques fictifs :
 
 ```sh
 tools/install-preview
@@ -77,7 +74,7 @@ Les paquets de la session d'installation sont dans packaging/packages.installer 
 
 ### Avant de livrer
 
-Les installations réelles ont été éprouvées en VM UEFI : signatures, comptes, Snapper, navigation native et web. Le dépôt utilisé pour ces essais est signé avec une clé de test ; le dépôt de production et l’ISO restent à livrer.
+Les installations réelles ont été éprouvées en VM UEFI : signatures, comptes, Snapper, navigation native et web. Le dépôt utilisé pour ces essais était signé avec une clé de test ; le dépôt de production et l'ISO sont publiés par `tools/release` (ADR 0068).
 
 Avec chiffrement, une saisie ouvre le disque et une autre la session et le trousseau. Le parcours à une seule saisie de l'ADR 0021 reste à intégrer sans conserver de secret en clair.
 
@@ -85,4 +82,4 @@ L'image utilise archiso (`packaging/iso/`, ADR 0049), en ISO USB/optique UEFI. B
 
 ### Points à éprouver avant la distribution
 
-Les contrôles du support signé et du disque, l’installation hors ligne et le récapitulatif destructif sont déjà dans le moteur. La validation sur matériel réel doit couvrir la connexion réseau depuis le bureau après installation, les firmwares Wi-Fi, la disparition physique d’une cible, une coupure électrique et un disque Windows réel. Le terminal live doit aussi conserver un clavier utilisable pendant le parcours et après un échec. Ces essais restent à faire, comme le dépôt signé.
+Les contrôles du support signé et du disque, l’installation hors ligne et le récapitulatif destructif sont déjà dans le moteur. La validation sur matériel réel doit couvrir la connexion réseau depuis le bureau après installation, les firmwares Wi-Fi, la disparition physique d’une cible, une coupure électrique et un disque Windows réel. Le terminal live doit aussi conserver un clavier utilisable pendant le parcours et après un échec. Ces essais restent à faire.

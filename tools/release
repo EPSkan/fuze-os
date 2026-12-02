@@ -1,0 +1,128 @@
+#!/bin/bash
+# summary: Sign and publish to the GitHub releases (ADR 0068): tools/release repo, the packages fuze update reads; tools/release iso <version>, the installer image.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=packaging/lists.sh
+source "$repo/packaging/lists.sh"
+key=$repo/packaging/fuze.asc
+signer=$(key_fingerprint "$key")
+arch=$("$repo/tools/machine" uname -m)
+tag=repo-$arch
+updates=$(gh repo view --json url --jq .url)/releases/download/$tag
+# pacman fills in $repo and $arch.
+# shellcheck disable=SC2016
+mirror='https://geo.mirror.pkgbuild.com/$repo/os/$arch'
+# shellcheck disable=SC2016
+[[ $arch == aarch64 ]] && mirror='http://mirror.archlinuxarm.org/$arch/$repo'
+# A release file holds at most 2 GiB.
+part=2000MiB
+# In build/: the build machine, a container on some hosts, sees the checkout only.
+work=$(mktemp -d "$repo/build/release.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+# Our packages, signed, in a repository whose index is signed too.
+sign() {
+  "$repo/tools/package" >/dev/null
+  mkdir -p "$1"
+  local package name
+  for package in "$repo"/build/repo/*.pkg.tar.*; do
+    [[ $package == *.sig ]] && continue
+    # GitHub renames a file with a colon (an epoch): the index must name what it serves.
+    name=$(basename "$package")
+    cp "$package" "$1/${name//:/.}"
+    gpg --local-user "$signer" --detach-sign "$1/${name//:/.}"
+  done
+  repo-add -q -s -k "$signer" "$1/fuze.db.tar.gz" "$1"/*.pkg.tar.zst
+}
+
+# What a machine installs, from our packages in $1 and Arch's of today: a package of ours built
+# against a library Arch has since replaced stops here, unpublished.
+resolve() {
+  local ours=$1 lists=("$repo/packaging/packages.common" "$repo/packaging/packages.$arch") wanted
+  shift
+  [[ $arch == x86_64 ]] && lists+=("$repo/packaging/packages.native.x86_64")
+  # Arch's signatures are not checked here: pacman downloads them only with a keyring to check
+  # them against, and the image takes them from Arch's index instead.
+  printf '[options]\nArchitecture = %s\nSigLevel = Never\n[fuze]\nServer = file://%s\n[core]\nServer = %s\n[extra]\nServer = %s\n' \
+    "$arch" "$ours" "$mirror" "$mirror" >"$work/pacman.conf"
+  mkdir -p "$work/db"
+  mapfile -t wanted < <(read_list "${lists[@]}")
+  fakeroot pacman -Syu --noconfirm --config "$work/pacman.conf" --dbpath "$work/db" "$@" fuze "${wanted[@]}" >/dev/null
+}
+
+# What the release holds besides the files named: what they replaced.
+prune() {
+  local release=$1
+  shift
+  gh release view "$release" --json assets --jq '.assets[].name' |
+    { grep -vxF -f <(printf '%s\n' "${@##*/}") || true; } |
+    while read -r stale; do gh release delete-asset "$release" "$stale" --yes; done
+}
+
+case ${1:-} in
+  repo)
+    sign "$work/repo"
+    resolve "$work/repo" --print
+    cd "$work/repo"
+    # The index lists the newest build of each package: older ones stay behind.
+    mapfile -t packages < <(bsdtar -xOf fuze.db.tar.gz --include '*/desc' | awk '/^%FILENAME%$/ { getline; print }')
+    gh release view "$tag" >/dev/null 2>&1 ||
+      gh release create "$tag" --latest=false --title "Paquets $arch" \
+        --notes "Le dépôt pacman de Fuze OS pour $arch, que lit fuze update. Chaque paquet est signé."
+    # The index last: until it lands, the machines updating read the old one, whose files are still there.
+    gh release upload "$tag" --clobber "${packages[@]}" "${packages[@]/%/.sig}"
+    gh release upload "$tag" --clobber fuze.db fuze.db.sig fuze.files fuze.files.sig
+    prune "$tag" "${packages[@]}" "${packages[@]/%/.sig}" fuze.db fuze.db.sig fuze.files fuze.files.sig
+    ;;
+  iso)
+    [[ $arch == x86_64 && ${2:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+      echo "usage: tools/release iso <version>, on x86_64" >&2
+      exit 1
+    }
+    version=$2
+    offline=$work/offline
+    sign "$offline"
+    # The live system's packages come from the same repository.
+    mapfile -t live < <(read_list "$repo/packaging/iso/packages.x86_64" "$repo/packaging/packages.installer")
+    resolve "$offline" --downloadonly --cachedir "$offline" "${live[@]}"
+    for index in "$work"/db/sync/{core,extra}.db; do
+      bsdtar -xOf "$index" --include '*/desc' | awk '/^%FILENAME%$/ { getline; file = $0 } /^%PGPSIG%$/ { getline; print file, $0 }'
+    done | while read -r file signature; do
+      if [[ -f $offline/$file ]]; then base64 -d <<<"$signature" >"$offline/$file.sig"; fi
+    done
+    rm "$offline"/fuze.{db,files}*
+    repo-add -q -s -k "$signer" "$offline/fuze.db.tar.gz" "$offline"/*.pkg.tar.zst
+    # As root: mkarchiso, and the build machine's pacman, which reads the repository, trusting its key.
+    # An image left by an earlier build is root's too.
+    "$repo/tools/machine" --root bash -c "rm -rf '$repo/build/iso' && pacman -S --needed --noconfirm archiso >/dev/null &&
+      pacman-key --add '$key' && pacman-key --lsign-key $signer && '$repo/tools/iso' '$offline' '$key' '$updates'"
+    image=$(echo "$repo"/build/iso/fuze-*.iso)
+    cd "$work"
+    name=fuze-$version-x86_64.iso
+    ln -s "$image" "$name"
+    sha256sum "$name" >SHA256SUMS
+    gpg --local-user "$signer" --detach-sign "$name"
+    split -b "$part" -d -a 1 "$name" "$name.part"
+    gh release view "v$version" >/dev/null 2>&1 ||
+      gh release create "v$version" --title "Fuze OS $version" --notes-file - <<NOTES
+Image d'installation pour PC x86_64 en UEFI, Secure Boot désactivé. Elle installe sans connexion ; les mises à jour arrivent ensuite par \`fuze update\`.
+
+GitHub limite un fichier à 2 Gio : l'image est coupée en morceaux. Pour la reconstituer et la vérifier :
+
+\`\`\`sh
+cat $name.part* >$name
+sha256sum -c SHA256SUMS
+gpg --verify $name.sig $name
+\`\`\`
+
+La clé publique qui signe l'image et les paquets est \`packaging/fuze.asc\` dans le dépôt.
+NOTES
+    gh release upload "v$version" --clobber "$name".part* "$name.sig" SHA256SUMS
+    prune "v$version" "$name".part* "$name.sig" SHA256SUMS
+    ;;
+  *)
+    echo "usage: tools/release repo | tools/release iso <version>" >&2
+    exit 1
+    ;;
+esac

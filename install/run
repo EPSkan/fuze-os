@@ -46,6 +46,11 @@ source "$src/packaging/lists.sh"
 
 fuze_tr "==> Package repository"
 bash "$src/rootfs/usr/share/fuze/configure-repository" "$root" "$repo" "$siglevel"
+if [[ $siglevel != *TrustAll ]]; then
+  keyring=$root/etc/pacman.d/gnupg
+  pacman-key --gpgdir "$keyring" --add "$src/packaging/fuze.asc"
+  pacman-key --gpgdir "$keyring" --lsign-key "$(key_fingerprint "$src/packaging/fuze.asc")"
+fi
 
 fuze_tr "==> Packages"
 lists=("$src/packaging/packages.common")

@@ -1,9 +1,10 @@
 #!/bin/bash
 # The live keyring trusts Arch's packagers and the key that signs the ISO's repository (tools/iso).
 set -euo pipefail
+# shellcheck source=packaging/lists.sh
+source /srv/fuze-os/packaging/lists.sh
 
 pacman-key --init
 pacman-key --populate archlinux
 pacman-key --add /srv/repo.asc
-fingerprint=$(gpg --show-keys --with-colons /srv/repo.asc | awk -F: '$1 == "fpr" { print $10; exit }')
-pacman-key --lsign-key "$fingerprint"
+pacman-key --lsign-key "$(key_fingerprint /srv/repo.asc)"
