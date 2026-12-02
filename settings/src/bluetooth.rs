@@ -29,14 +29,7 @@ pub fn fill(page: &adw::PreferencesPage, context: &Rc<Context>) {
     }
 
     let on = listing["powered"] == true;
-    let switch = crate::toggle::new(on, &context.value("theme"), {
-        let (page, context) = (page.clone(), context.clone());
-        move |on| {
-            let on = on.to_string();
-            crate::run(&page, &context, &["bluetooth", "power", &on], None);
-            true
-        }
-    });
+    let switch = crate::toggle::command(on, page, context, &["bluetooth", "power"]);
     switch.set_tooltip_text(Some(&tr("Bluetooth")));
     group.set_header_suffix(Some(&switch));
     if !on {

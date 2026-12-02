@@ -108,14 +108,12 @@ fn account_row(
     }
     row.add_row(&picture);
 
-    let admin = crate::toggle::new(account["admin"] == true, &context.value("theme"), {
-        let (page, context, login) = (page.clone(), context.clone(), login.clone());
-        move |on| {
-            let on = on.to_string();
-            crate::run(&page, &context, &["users", "admin", &login, &on], None);
-            true
-        }
-    });
+    let admin = crate::toggle::command(
+        account["admin"] == true,
+        page,
+        context,
+        &["users", "admin", &login],
+    );
     let admin = crate::toggle::row(&tr("Administrator"), &admin);
     admin.set_subtitle(&tr("Can install apps and change settings for everyone"));
     row.add_row(&admin);

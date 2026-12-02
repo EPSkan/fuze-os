@@ -39,15 +39,13 @@ pub fn fill_wired(page: &adw::PreferencesPage, context: &Rc<Context>) {
             tr("Cable unplugged")
         };
         let row = crate::rows::item(&tr("Ethernet"), "ethernet", false, Some(state));
-        let device = port["device"].as_str().unwrap_or_default().to_owned();
-        let switch = crate::toggle::new(port["connected"] == true, &context.value("theme"), {
-            let (page, context) = (page.clone(), context.clone());
-            move |on| {
-                let on = on.to_string();
-                crate::run(&page, &context, &["network", "wired", &device, &on], None);
-                true
-            }
-        });
+        let device = port["device"].as_str().unwrap_or_default();
+        let switch = crate::toggle::command(
+            port["connected"] == true,
+            page,
+            context,
+            &["network", "wired", device],
+        );
         switch.set_sensitive(plugged);
         row.add_suffix(&switch);
         group.add(&row);
@@ -58,14 +56,7 @@ pub fn fill_wired(page: &adw::PreferencesPage, context: &Rc<Context>) {
 fn wifi(page: &adw::PreferencesPage, context: &Rc<Context>, wifi: &Json) {
     let group = adw::PreferencesGroup::builder().title(tr("Wi-Fi")).build();
     let on = wifi["on"] == true;
-    let switch = crate::toggle::new(on, &context.value("theme"), {
-        let (page, context) = (page.clone(), context.clone());
-        move |on| {
-            let on = on.to_string();
-            crate::run(&page, &context, &["network", "wifi", &on], None);
-            true
-        }
-    });
+    let switch = crate::toggle::command(on, page, context, &["network", "wifi"]);
     switch.set_tooltip_text(Some(&tr("Wi-Fi")));
     group.set_header_suffix(Some(&switch));
     page.add(&group);
