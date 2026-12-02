@@ -103,25 +103,11 @@ pub fn set(
     change: Change,
     enabled_count: usize,
 ) -> Result<Vec<Json>, String> {
-    let (field, name) = key(monitor);
-    let modes: Vec<&str> = monitor
-        .get("availableModes")
-        .and_then(Json::as_array)
-        .map(|modes| {
-            modes
-                .iter()
-                .filter_map(Json::as_str)
-                .map(without_hz)
-                .collect()
-        })
-        .unwrap_or_default();
-    let mut rule = rule_for(rules, monitor)
-        .and_then(Json::as_object)
-        .cloned()
-        .unwrap_or_else(|| Map::from_iter([(field.to_owned(), json!(name))]));
+    let (_, name) = key(monitor);
+    let mut rule = rule_or_new(rules, monitor);
 
     if let Some(mode) = &change.mode {
-        if !modes.contains(&without_hz(mode)) {
+        if !modes(monitor).contains(&without_hz(mode)) {
             return Err(trf!("{name} has no mode {mode}", name, mode));
         }
         rule.insert("mode".into(), json!(without_hz(mode)));
@@ -184,6 +170,28 @@ pub fn set(
     Ok(list)
 }
 
+fn modes(monitor: &Json) -> Vec<&str> {
+    monitor
+        .get("availableModes")
+        .and_then(Json::as_array)
+        .map(|modes| {
+            modes
+                .iter()
+                .filter_map(Json::as_str)
+                .map(without_hz)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn rule_or_new(rules: &[Json], monitor: &Json) -> Map<String, Json> {
+    let (field, name) = key(monitor);
+    rule_for(rules, monitor)
+        .and_then(Json::as_object)
+        .cloned()
+        .unwrap_or_else(|| Map::from_iter([(field.to_owned(), json!(name))]))
+}
+
 /// Place screens at once (the arrangement is one gesture): each gets its position, then all of
 /// them shift so the top-left one sits at 0x0, as Hyprland expects.
 pub fn arrange(rules: &[Json], placements: &[(&Json, i64, i64)]) -> Vec<Json> {
@@ -191,11 +199,7 @@ pub fn arrange(rules: &[Json], placements: &[(&Json, i64, i64)]) -> Vec<Json> {
     let top = placements.iter().map(|&(_, _, y)| y).min().unwrap_or(0);
     let mut list = rules.to_vec();
     for &(monitor, x, y) in placements {
-        let (field, name) = key(monitor);
-        let mut rule = rule_for(&list, monitor)
-            .and_then(Json::as_object)
-            .cloned()
-            .unwrap_or_else(|| Map::from_iter([(field.to_owned(), json!(name))]));
+        let mut rule = rule_or_new(&list, monitor);
         rule.insert(
             "position".into(),
             json!(format!("{}x{}", x - left, y - top)),
@@ -225,17 +229,6 @@ fn stored(monitors: &[Json], rules: &[Json]) -> Json {
                     .unwrap_or_else(|| format!("{}x{}", monitor["width"], monitor["height"]));
                 let scales = mode_size(&mode)
                     .map(|(w, h)| valid_scales(w, h))
-                    .unwrap_or_default();
-                let modes: Vec<&str> = monitor
-                    .get("availableModes")
-                    .and_then(Json::as_array)
-                    .map(|modes| {
-                        modes
-                            .iter()
-                            .filter_map(Json::as_str)
-                            .map(without_hz)
-                            .collect()
-                    })
                     .unwrap_or_default();
                 let scale = rule
                     .get("scale")
@@ -278,7 +271,7 @@ fn stored(monitors: &[Json], rules: &[Json]) -> Json {
                     "white": rule.get("white").unwrap_or(&monitor["hdr_white"]),
                     "peak": monitor["hdr_peak"],
                     "mirror": rule.get("mirror").and_then(Json::as_str).map(|output| output.trim_start_matches("desc:")),
-                    "modes": modes,
+                    "modes": modes(monitor),
                     "scales": scales,
                 })
             })
