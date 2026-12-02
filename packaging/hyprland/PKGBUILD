@@ -1,7 +1,7 @@
 pkgbase=hyprland
 pkgname=(fuze-hyprland fuze-hyprbars)
 pkgver=0.56.2
-pkgrel=13
+pkgrel=14
 pkgdesc='Hyprland with native Fuze window controls'
 arch=(aarch64 x86_64)
 url='https://github.com/hyprwm/Hyprland'
