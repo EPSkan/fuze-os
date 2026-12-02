@@ -25,6 +25,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub enum AppsAction {
     /// The optional apps this computer can install, and whether each is installed.
     Catalog {
+        // Every action answers --json; this list has no other form.
         #[arg(long)]
         json: bool,
     },
@@ -68,7 +69,7 @@ pub fn run(action: AppsAction) -> Result {
             .ok_or_else(|| trf!("'{app}' is not an optional app of this computer", app))
     };
     match action {
-        AppsAction::Catalog { json } => {
+        AppsAction::Catalog { .. } => {
             let listed: Vec<Json> = entries
                 .iter()
                 .map(|entry| {
@@ -80,22 +81,7 @@ pub fn run(action: AppsAction) -> Result {
                     json!({ "app": entry.app, "name": entry.name, "installed": installed })
                 })
                 .collect();
-            if json {
-                println!("{}", Json::Array(listed));
-            } else {
-                for entry in listed {
-                    let mark = if entry["installed"] == true {
-                        "installed"
-                    } else {
-                        ""
-                    };
-                    println!(
-                        "{}\t{}\t{mark}",
-                        entry["app"].as_str().unwrap_or_default(),
-                        entry["name"].as_str().unwrap_or_default()
-                    );
-                }
-            }
+            println!("{}", Json::Array(listed));
             Ok(())
         }
         AppsAction::Install { app } => {
