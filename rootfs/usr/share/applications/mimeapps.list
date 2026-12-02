@@ -1,0 +1,4 @@
+# Several file managers can be installed (ADR 0047), and without a default the first by name gets
+# the folders. The files app of config/apps.toml keeps them until another is chosen in Settings.
+[Default Applications]
+inode/directory=org.gnome.Nautilus.desktop

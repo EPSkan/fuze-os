@@ -148,7 +148,7 @@ enum Command {
     /// Make an installed app (desktop entry id) the one the desktop opens for a role, and the
     /// system's default for what that role opens (links, folders).
     DefaultApp {
-        #[arg(value_parser = ["terminal", "files", "browser"])]
+        #[arg(value_parser = apps::ROLES)]
         role: String,
         app: String,
     },
@@ -270,7 +270,7 @@ fn main() -> ExitCode {
         Command::Users { action } => users::run(action),
         Command::Autostart { action } => autostart::run(action, &data_dirs()),
         Command::Fonts => print_fonts(),
-        Command::DefaultApp { role, app } => set_default_app(&role, &app),
+        Command::DefaultApp { role, app } => apps::set_default(&role, &app),
         Command::Apps {
             action: Some(action),
         } => catalog::run(action),
@@ -295,28 +295,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn set_default_app(role: &str, app: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let app = app.trim_end_matches(".desktop");
-    if apps::find(app).is_none() {
-        return Err(trf!("no installed app '{app}'", app).into());
-    }
-    let entry = format!("{app}.desktop");
-    let mimes: &[&str] = match role {
-        "files" => &["inode/directory"],
-        "browser" => &[
-            "x-scheme-handler/http",
-            "x-scheme-handler/https",
-            "text/html",
-        ],
-        _ => &[],
-    };
-    if !mimes.is_empty() && !run(&[&["xdg-mime", "default", &entry], mimes].concat()) {
-        return Err(trf!("xdg-mime could not make {entry} the default", entry).into());
-    }
-    notify(&[config::Store::from_env().set(&format!("apps.{role}"), &entry)?]);
-    Ok(())
 }
 
 fn print_fonts() -> Result<(), Box<dyn std::error::Error>> {

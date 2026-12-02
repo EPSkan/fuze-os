@@ -6,7 +6,8 @@
 # can replace it. A `webapp` is the address Brave opens as an app, for each architecture. `class` is
 # the window class of an AppImage or a web app when it is not the id. `pad`, the name of the pad
 # made for the app when it is installed. `service`, a user service run at install until it ends:
-# what the app would otherwise do at its first launch.
+# what the app would otherwise do at its first launch. `config`, the folder of its settings in the
+# user's config directory, and `dconf`, the path of its settings there: removed with the app.
 
 [[apps]]
 app = "orca-ide"
@@ -40,3 +41,12 @@ name = "Obsidian"
 x86_64 = ["obsidian"]
 appimage = { aarch64 = "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.14.4/Obsidian-1.14.4-arm64.AppImage" }
 class = "md.obsidian.Obsidian"
+
+# A second file manager, for what Nautilus dropped (two panes, compact view). Its entry says
+# "Files", as Nautilus's does: a pacman hook names it Nemo (fuze-nemo-name.hook).
+[[apps]]
+app = "nemo"
+name = "Nemo"
+packages = ["nemo"]
+config = "nemo"
+dconf = "/org/nemo/"

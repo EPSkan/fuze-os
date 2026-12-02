@@ -3,7 +3,7 @@
 //! installs only what the system's catalog lists for it. An app that updates itself is an AppImage
 //! in the user's home (ADR 0051): its own updater can replace a file the user owns. A web app is
 //! only an entry in the user's home. Removing an app also takes away its pads, its place in the
-//! dock and its opening at login.
+//! dock, its opening at login, its settings, and gives back the roles it was the default app of.
 
 use fuze::{i18n::tr, tr as trf};
 use std::fs;
@@ -54,6 +54,10 @@ struct Entry {
     pad: Option<String>,
     /// A user service run at install, until it ends: the app's own first-launch work.
     service: Option<String>,
+    /// The folder of its settings in the user's config directory, removed with it.
+    config: Option<String>,
+    /// The path of its settings in dconf, reset when it is removed.
+    dconf: Option<String>,
     source: Source,
 }
 
@@ -146,6 +150,27 @@ pub fn run(action: AppsAction) -> Result {
                 }
             }
             forget(&app)?;
+            // One folder name, never a path: "" or ".." would name the whole config directory.
+            if let Some(folder) = entry
+                .config
+                .as_deref()
+                .filter(|folder| Path::new(folder).file_name() == Some(folder.as_ref()))
+            {
+                match fs::remove_dir_all(fuze::xdg_dir("XDG_CONFIG_HOME", ".config").join(folder)) {
+                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                        return Err(error.into());
+                    }
+                    _ => {}
+                }
+            }
+            // A path of its own: "/" would reset every setting the user has in dconf.
+            if let Some(path) = &entry.dconf
+                && path.starts_with('/')
+                && !path.trim_matches('/').is_empty()
+                && !crate::run(&["dconf", "reset", "-f", path])
+            {
+                return Err(trf!("{program} failed", program = "dconf").into());
+            }
             drop(activity);
             crate::sound::hear(crate::sound::Event::Removed);
             Ok(())
@@ -190,6 +215,7 @@ fn entries(catalog: &DocumentMut, arch: &str) -> Vec<Entry> {
                         .collect(),
                 )
             };
+            let text = |field| app.get(field).and_then(Item::as_str).map(str::to_owned);
             let id = app.get("app")?.as_str()?.to_owned();
             Some(Entry {
                 class: app
@@ -198,8 +224,10 @@ fn entries(catalog: &DocumentMut, arch: &str) -> Vec<Entry> {
                     .unwrap_or(&id)
                     .to_owned(),
                 name: app.get("name")?.as_str()?.to_owned(),
-                pad: app.get("pad").and_then(Item::as_str).map(str::to_owned),
-                service: app.get("service").and_then(Item::as_str).map(str::to_owned),
+                pad: text("pad"),
+                service: text("service"),
+                config: text("config"),
+                dconf: text("dconf"),
                 app: id,
                 source,
             })
@@ -251,10 +279,19 @@ fn add_pad(name: &str, entry: &Entry) -> Result {
     Ok(())
 }
 
-/// What Fuze keeps of an app outside its own files: its pads and its place in the dock.
+/// What Fuze keeps of an app outside its own files: its pads, its place in the dock, and the
+/// roles it was the default app of, which go back to the system's.
 fn forget(app: &str) -> Result {
     let store = crate::config::Store::from_env();
     let mut changed = Vec::new();
+    for role in crate::apps::ROLES {
+        let key = format!("apps.{role}");
+        if store.get(&key)? == format!("{app}.desktop") {
+            store.reset(&key)?;
+            crate::apps::open_with(role, store.get(&key)?.as_str().unwrap_or_default())?;
+            changed.push("apps");
+        }
+    }
     let pads = store.list("scratchpads.pads")?;
     let kept = without(&pads, |pad| pad["app"] == app);
     if kept.len() < pads.len() {
@@ -359,6 +396,8 @@ service = "discord-setup.service"
 app = "example"
 name = "Example"
 packages = ["example"]
+config = "example"
+dconf = "/org/example/"
 "#;
 
     #[test]
@@ -382,6 +421,9 @@ packages = ["example"]
         assert_eq!(all[1].service.as_deref(), Some("discord-setup.service"));
         assert_eq!((all[2].class.as_str(), &all[2].pad), ("example", &None));
         assert_eq!(all[2].service, None);
+        assert_eq!(all[2].config.as_deref(), Some("example"));
+        assert_eq!(all[2].dconf.as_deref(), Some("/org/example/"));
+        assert_eq!((&all[1].config, &all[1].dconf), (&None, &None));
         assert_eq!(
             entries(&catalog, "aarch64")[0].source,
             Source::WebApp("https://discord.com/app".into())

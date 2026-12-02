@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use fuze::tr as trf;
 use serde_json::{Value as Json, json};
 
 /// One app: its desktop entry id and file, its name, and the window class its windows carry.
@@ -75,6 +76,37 @@ pub fn installed(dirs: &[PathBuf]) -> Vec<App> {
     let mut list: Vec<App> = apps.into_values().collect();
     list.sort_by_key(|app| app.name.to_lowercase());
     list
+}
+
+/// The roles an installed app can be the default for (`apps.<role>`).
+pub const ROLES: [&str; 3] = ["terminal", "files", "browser"];
+
+pub fn set_default(role: &str, app: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let app = app.trim_end_matches(".desktop");
+    if find(app).is_none() {
+        return Err(trf!("no installed app '{app}'", app).into());
+    }
+    let entry = format!("{app}.desktop");
+    open_with(role, &entry)?;
+    crate::notify(&[crate::config::Store::from_env().set(&format!("apps.{role}"), &entry)?]);
+    Ok(())
+}
+
+/// Make a desktop entry the system's default for what a role opens.
+pub fn open_with(role: &str, entry: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let mimes: &[&str] = match role {
+        "files" => &["inode/directory"],
+        "browser" => &[
+            "x-scheme-handler/http",
+            "x-scheme-handler/https",
+            "text/html",
+        ],
+        _ => &[],
+    };
+    if !mimes.is_empty() && !crate::run(&[&["xdg-mime", "default", entry], mimes].concat()) {
+        return Err(trf!("xdg-mime could not make {entry} the default", entry).into());
+    }
+    Ok(())
 }
 
 /// What the compositor needs from the desktop entries, which it never reads: the pads' apps, and

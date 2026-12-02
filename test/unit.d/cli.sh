@@ -166,7 +166,7 @@ pass "cli: fuze session suspend locks before sleeping, each action runs its comm
 mkdir -p "$stubs/share" "$stubs/data/fuze/apps"
 cp -r "$ROOT/rootfs/usr/share/fuze/config" "$stubs/share/"
 arch=$(uname -m)
-printf '[[apps]]\napp = "example"\nname = "Example"\npackages = ["example"]\n\n[[apps]]\napp = "selfupdating"\nname = "Self"\nappimage = { %s = "https://example.org/self.AppImage" }\n\n[[apps]]\napp = "web"\nname = "Web"\npad = "web"\nclass = "brave-web"\nwebapp = { %s = "https://example.org" }\n' "$arch" "$arch" > "$stubs/share/catalog.toml"
+printf '[[apps]]\napp = "example"\nname = "Example"\npackages = ["example"]\nconfig = "example"\ndconf = "/org/example/"\n\n[[apps]]\napp = "selfupdating"\nname = "Self"\nappimage = { %s = "https://example.org/self.AppImage" }\n\n[[apps]]\napp = "web"\nname = "Web"\npad = "web"\nclass = "brave-web"\nwebapp = { %s = "https://example.org" }\n' "$arch" "$arch" > "$stubs/share/catalog.toml"
 export FUZE_PATH=$stubs/share XDG_DATA_HOME=$stubs/data XDG_CONFIG_HOME=$stubs/config
 : > "$log"
 # shellcheck disable=SC2016
@@ -199,6 +199,19 @@ fuze apps remove web || fail "cli: removing a web app failed"
 [[ ! -e $stubs/data/applications/web.desktop && ! -e $stubs/config/autostart/web.desktop ]] || fail "cli: removing a web app left its entry or its opening at login"
 [[ $(fuze pads list) != *'"app": "web"'* ]] || fail "cli: removing an app left its pad"
 ! grep -q '"web"' "$stubs/config/fuze/dock.toml" || fail "cli: removing an app left it in the dock"
+# An app removed while it was a default one gives its role back, and its own settings go with it.
+printf '[Desktop Entry]\nType=Application\nName=Example\nExec=example %%U\n' > "$stubs/data/applications/example.desktop"
+mkdir -p "$stubs/config/example" "$stubs/config/kept"
+stub xdg-mime ''
+stub dconf ''
+fuze default-app files example || fail "cli: an installed app could not become the files app"
+: > "$log"
+fuze apps remove example || fail "cli: removing a default app failed" "$(cat "$log")"
+[[ $(fuze config get apps.files) == org.gnome.Nautilus.desktop ]] || fail "cli: the files app removed is still the files app" "$(fuze config get apps.files)"
+! grep -q example "$stubs/config/fuze/apps.toml" || fail "cli: removing a default app left it in the settings"
+grep -qx 'xdg-mime default org.gnome.Nautilus.desktop inode/directory' "$log" || fail "cli: folders did not go back to the default files app" "$(cat "$log")"
+grep -qx 'dconf reset -f /org/example/' "$log" || fail "cli: removing an app left its dconf settings" "$(cat "$log")"
+[[ ! -e $stubs/config/example && -d $stubs/config/kept ]] || fail "cli: removing an app must take its config folder, and only it"
 unset FUZE_PATH XDG_DATA_HOME XDG_CONFIG_HOME
 pass "cli: optional apps: packages through fuze-root, AppImages and web apps in the home, nothing left once removed"
 

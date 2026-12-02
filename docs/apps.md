@@ -21,6 +21,7 @@ Proposées dans Réglages > Apps (`rootfs/usr/share/fuze/catalog.toml`, ADR 0047
 | Notes | Obsidian | idem | x86_64 Arch (`extra/obsidian`) ; aarch64 AppImage officielle ARM64, téléchargée depuis les publications d'Obsidian, chez l'utilisateur |
 | Discussion | Discord officiel (`discord`) | web app Discord dans Brave | Arch ; web app |
 | Musique | Spotify officiel via `spotify-launcher` | web app Spotify dans Brave | Arch (le client est téléchargé chez l'utilisateur) ; web app |
+| Fichiers | Nemo | idem | Arch |
 
 ## Disponibilité mesurée (03/10/2026)
 
@@ -28,6 +29,16 @@ Proposées dans Réglages > Apps (`rootfs/usr/share/fuze/catalog.toml`, ADR 0047
 - Orca (stablyai/orca, MIT) : app optionnelle, installée depuis le menu Apps comme l'AppImage officielle des deux architectures, dans le dossier de l'utilisateur (ADR 0051). Orca se met à jour lui-même : installé par un paquet, il refuse et renvoie au terminal. Son identifiant reste `orca-ide` (le paquet `orca` d'Arch est le lecteur d'écran de GNOME).
 - Brave : pas dans les dépôts d'Arch (seulement l'AUR), binaires officiels pour les deux architectures.
 - Discord et Spotify : aucun client Linux ARM64 ; `spotify-launcher` existe dans Arch Linux ARM mais télécharge le client x86_64, inutilisable.
+
+## Nemo
+
+Nautilus reste le gestionnaire de fichiers de base, pour son rendu GTK4/libadwaita, le même que Réglages. Nemo (GTK 3, fait pour Cinnamon) s'installe en option pour ce que Nautilus a retiré : double panneau, vue compacte, davantage de réglages. Dolphin est écarté : il tire les bibliothèques de KDE et son style Qt jure à côté des apps GTK.
+
+- `nemo` 6.8.5 existe dans Arch et dans Arch Linux ARM (mesuré le 02/12/2026).
+- Thémé par la palette du thème via adw-gtk3, comme toute app GTK 3 (ADR 0014). Son dessin vient du pack d'icônes (`nemo`, `system-file-manager`), dans ses trois variantes.
+- Son entrée de bureau s'appelle « Files », comme celle de Nautilus : le hook pacman `fuze-nemo-name.hook` la nomme « Nemo ».
+- Installé, il se choisit comme app « Fichiers » dans Réglages > Apps. Tant qu'il n'est pas choisi, les dossiers restent à Nautilus (`rootfs/usr/share/applications/mimeapps.list`).
+- Retiré, il rend le rôle « Fichiers » à Nautilus et emporte ses réglages (`~/.config/nemo`, dconf `/org/nemo/`). Les scripts et actions que l'utilisateur a rangés dans `~/.local/share/nemo` sont ses fichiers : ils restent.
 
 ## Pourquoi des web apps sur ARM
 
