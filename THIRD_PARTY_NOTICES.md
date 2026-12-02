@@ -32,7 +32,7 @@ SOFTWARE.
 
 `rootfs/usr/share/fuze/brand/fuze-head.svg` est le F du logo de la chaîne YouTube de Fuze III, tracé au vecteur depuis son avatar ; `fuze-logo.svg` le suit du mot « FUZE » dessiné avec les contours de Montserrat Black (OFL 1.1, The Montserrat Project Authors). Tous deux passent en `currentColor` pour suivre le thème. Le F est la marque de Fuze III : il n'est pas sous la licence du code.
 
-Le paquet `fuze-app-icons` porte aussi deux dessins composés de ces marques, `be.fuze.Settings` (le F) et `org.gnome.Nautilus` (Didier, `brand/didier.svg`) : ils ne prennent pas la licence GPL du pack MacTahoe.
+Le paquet `fuze-app-icons` porte aussi deux dessins composés de ces marques, `be.fuze.Settings` (le F) et `system-file-manager` (Didier, `brand/didier.svg`) : ils ne prennent pas la licence GPL du pack MacTahoe.
 
 ## Photos de Fuze
 

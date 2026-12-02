@@ -32,9 +32,9 @@ ShellRoot {
     running: Settings.ready && AppIcons.names.size > 0 && DesktopEntries.applications.values.length > 0
     onTriggered: {
       Settings.all = Object.assign({}, Settings.all, { theme: Object.assign({}, Settings.theme, { app_icons: {
-        "org.gnome.Nautilus": "folder", "be.fuze.Settings": "cog"
+        "nemo": "folder", "be.fuze.Settings": "cog"
       } }) })
-      const entries = ["org.gnome.Nautilus", "be.fuze.Settings"].map(id => DesktopEntries.byId(id))
+      const entries = ["nemo", "be.fuze.Settings"].map(id => DesktopEntries.byId(id))
       entries.push(Dock.items([], [], [], false, [], "Trash")[0])
       entries.push({ id: "spotify-launcher", icon: "spotify-launcher" })
       for (const entry of entries) {
@@ -84,7 +84,7 @@ check_drawing() {
 }
 vm 'fuze config set dock.pinned "[\"brave-browser\"]"' >/dev/null
 check_drawing Brave
-vm 'fuze config set dock.pinned "[\"org.gnome.Nautilus\"]"' >/dev/null
+vm 'fuze config set dock.pinned "[\"nemo\"]"' >/dev/null
 check_drawing Files
 # A newly installed entry must appear without restarting the shell or invoking an install hook.
 vm 'fuze config set dock.pinned "[\"be.fuze.IconProbe\"]"' >/dev/null

@@ -3,7 +3,7 @@
 //! installs only what the system's catalog lists for it. An app that updates itself is an AppImage
 //! in the user's home (ADR 0051): its own updater can replace a file the user owns. A web app is
 //! only an entry in the user's home. Removing an app also takes away its pads, its place in the
-//! dock, its opening at login, its settings, and gives back the roles it was the default app of.
+//! dock, its opening at login, and gives back the roles it was the default app of.
 
 use fuze::{i18n::tr, tr as trf};
 use std::fs;
@@ -54,10 +54,6 @@ struct Entry {
     pad: Option<String>,
     /// A user service run at install, until it ends: the app's own first-launch work.
     service: Option<String>,
-    /// The folder of its settings in the user's config directory, removed with it.
-    config: Option<String>,
-    /// The path of its settings in dconf, reset when it is removed.
-    dconf: Option<String>,
     source: Source,
 }
 
@@ -150,27 +146,6 @@ pub fn run(action: AppsAction) -> Result {
                 }
             }
             forget(&app)?;
-            // One folder name, never a path: "" or ".." would name the whole config directory.
-            if let Some(folder) = entry
-                .config
-                .as_deref()
-                .filter(|folder| Path::new(folder).file_name() == Some(folder.as_ref()))
-            {
-                match fs::remove_dir_all(fuze::xdg_dir("XDG_CONFIG_HOME", ".config").join(folder)) {
-                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                        return Err(error.into());
-                    }
-                    _ => {}
-                }
-            }
-            // A path of its own: "/" would reset every setting the user has in dconf.
-            if let Some(path) = &entry.dconf
-                && path.starts_with('/')
-                && !path.trim_matches('/').is_empty()
-                && !crate::run(&["dconf", "reset", "-f", path])
-            {
-                return Err(trf!("{program} failed", program = "dconf").into());
-            }
             drop(activity);
             crate::sound::hear(crate::sound::Event::Removed);
             Ok(())
@@ -226,8 +201,6 @@ fn entries(catalog: &DocumentMut, arch: &str) -> Vec<Entry> {
                 name: app.get("name")?.as_str()?.to_owned(),
                 pad: text("pad"),
                 service: text("service"),
-                config: text("config"),
-                dconf: text("dconf"),
                 app: id,
                 source,
             })
@@ -396,8 +369,6 @@ service = "discord-setup.service"
 app = "example"
 name = "Example"
 packages = ["example"]
-config = "example"
-dconf = "/org/example/"
 "#;
 
     #[test]
@@ -421,9 +392,6 @@ dconf = "/org/example/"
         assert_eq!(all[1].service.as_deref(), Some("discord-setup.service"));
         assert_eq!((all[2].class.as_str(), &all[2].pad), ("example", &None));
         assert_eq!(all[2].service, None);
-        assert_eq!(all[2].config.as_deref(), Some("example"));
-        assert_eq!(all[2].dconf.as_deref(), Some("/org/example/"));
-        assert_eq!((&all[1].config, &all[1].dconf), (&None, &None));
         assert_eq!(
             entries(&catalog, "aarch64")[0].source,
             Source::WebApp("https://discord.com/app".into())

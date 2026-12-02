@@ -39,7 +39,7 @@ function drawings(theme, head, didier) {
   const face = /<rect width="8" height="8" fill="(#[0-9a-f]{6})"\/>/.exec(didier)[1]
   const cells = didier.replace(/^.*?<rect width="8" height="8"[^>]*\/>/s, "").replace(/<\/svg>\s*$/, "")
   const files = `${open}${square(face)}<g transform="translate(${round(inset + rim)} ${round(inset + rim)}) scale(${round((tile - 2 * rim) / 8)})">${cells}</g></svg>\n`
-  return { "be.fuze.Settings.svg": settings, "org.gnome.Nautilus.svg": files }
+  return { "be.fuze.Settings.svg": settings, "system-file-manager.svg": files }
 }
 
 if (require.main === module) {

@@ -30,7 +30,5 @@ AGENTS.md réserve la base à ce qui fait marcher le bureau et à une poignée d
 
 ## Révision du 02/12/2026
 
-- Nemo entre au catalogue comme second gestionnaire de fichiers ; Nautilus reste celui de la base (`docs/apps.md`).
-- Deux apps du même rôle peuvent donc être installées. Sans défaut, GIO et xdg-mime donnent les dossiers à la première par ordre alphabétique, Nemo. Le paquet `fuze` livre `/usr/share/applications/mimeapps.list`, qui les garde à l'app `files` de `config/apps.toml` ; le choix fait dans Réglages passe devant, dans le `mimeapps.list` de l'utilisateur. Un test tient les deux fichiers d'accord.
+- Une autre app que celle du rôle peut ouvrir les dossiers (un éditeur comme VS Code). Sans défaut, GIO et xdg-mime les donnent à la première par ordre alphabétique. Le paquet `fuze` livre `/usr/share/applications/mimeapps.list`, qui les garde à l'app `files` de `config/apps.toml` ; le choix fait dans Réglages passe devant, dans le `mimeapps.list` de l'utilisateur. Un test tient les deux fichiers d'accord.
 - Retirer une app qui tenait un rôle par défaut (`apps.files`, `apps.browser`, `apps.terminal`) retire cette surcharge et rend au défaut du système ce que le rôle ouvre.
-- `config` (un dossier du dossier de config de l'utilisateur) et `dconf` (un chemin dconf) nomment les réglages qu'une app laisse chez l'utilisateur : ils sont retirés avec elle. Nemo les déclare.

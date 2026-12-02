@@ -4,7 +4,7 @@ Installées par défaut sur toutes les cibles. Le reste est optionnel (règle d'
 
 | Rôle | x86_64 | aarch64 (VM Mac) | Source | État |
 |---|---|---|---|---|
-| Fichiers | Nautilus + Sushi | idem | Arch | validé |
+| Fichiers | Nemo | idem | Arch | validé |
 | Terminal | Ghostty | idem | Arch ; aarch64 construit par nous | validé, livré |
 | Navigateur | Brave, icône à nous | Brave + Widevine | binaires officiels de Brave, paquet à nous | validé, livré (`packaging/brave-bin`, la recette de Brave dans l'AUR) |
 | Images | Loupe | idem | Arch | proposé |
@@ -21,7 +21,6 @@ Proposées dans Réglages > Apps (`rootfs/usr/share/fuze/catalog.toml`, ADR 0047
 | Notes | Obsidian | idem | x86_64 Arch (`extra/obsidian`) ; aarch64 AppImage officielle ARM64, téléchargée depuis les publications d'Obsidian, chez l'utilisateur |
 | Discussion | Discord officiel (`discord`) | web app Discord dans Brave | Arch ; web app |
 | Musique | Spotify officiel via `spotify-launcher` | web app Spotify dans Brave | Arch (le client est téléchargé chez l'utilisateur) ; web app |
-| Fichiers | Nemo | idem | Arch |
 
 ## Disponibilité mesurée (03/10/2026)
 
@@ -32,13 +31,11 @@ Proposées dans Réglages > Apps (`rootfs/usr/share/fuze/catalog.toml`, ADR 0047
 
 ## Nemo
 
-Nautilus reste le gestionnaire de fichiers de base, pour son rendu GTK4/libadwaita, le même que Réglages. Nemo (GTK 3, fait pour Cinnamon) s'installe en option pour ce que Nautilus a retiré : double panneau, vue compacte, davantage de réglages. Dolphin est écarté : il tire les bibliothèques de KDE et son style Qt jure à côté des apps GTK.
+Nemo (GTK 3, fait pour Cinnamon) est le gestionnaire de fichiers de base pour ce que Nautilus a retiré : double panneau, vue compacte, davantage de réglages (ADR 0071). Nautilus et Sushi ne sont plus livrés. Dolphin est écarté : il tire les bibliothèques de KDE et son style Qt jure à côté des apps GTK.
 
-- `nemo` 6.8.5 existe dans Arch et dans Arch Linux ARM (mesuré le 02/12/2026).
-- Thémé par la palette du thème via adw-gtk3, comme toute app GTK 3 (ADR 0014). Son dessin vient du pack d'icônes (`nemo`, `system-file-manager`), dans ses trois variantes.
-- Son entrée de bureau s'appelle « Files », comme celle de Nautilus : le hook pacman `fuze-nemo-name.hook` la nomme « Nemo ».
-- Installé, il se choisit comme app « Fichiers » dans Réglages > Apps. Tant qu'il n'est pas choisi, les dossiers restent à Nautilus (`rootfs/usr/share/applications/mimeapps.list`).
-- Retiré, il rend le rôle « Fichiers » à Nautilus et emporte ses réglages (`~/.config/nemo`, dconf `/org/nemo/`). Les scripts et actions que l'utilisateur a rangés dans `~/.local/share/nemo` sont ses fichiers : ils restent.
+- `nemo` 6.8.5 et `cinnamon-translations`, qui porte ses traductions, existent dans Arch et dans Arch Linux ARM (mesuré le 02/12/2026).
+- Thémé par la palette du thème via adw-gtk3, comme toute app GTK 3 (ADR 0014). Son entrée déclare `Icon=system-file-manager` : le dessin de Didier (ADR 0065).
+- Son entrée s'appelle « Fichiers » et sa fenêtre a la classe `nemo`, l'id de son entrée : le Dock les relie sans `StartupWMClass` (mesuré sous Wayland le 02/12/2026).
 
 ## Pourquoi des web apps sur ARM
 

@@ -2,5 +2,5 @@
 # scope. Settings (Apps, `fuze default-app`) also makes them the system's defaults for
 # the files and links they open.
 terminal = "com.mitchellh.ghostty.desktop"
-files = "org.gnome.Nautilus.desktop"
+files = "nemo.desktop"
 browser = "brave-browser.desktop"

@@ -24,4 +24,4 @@ show_trash = true
 # A band behind the icons. Off, the icons float over the windows.
 background = false
 # Apps kept in the dock, in order: desktop entry ids (`fuze apps` lists them).
-pinned = ["org.gnome.Nautilus", "com.mitchellh.ghostty", "be.fuze.Settings", "be.fuze.Channel"]
+pinned = ["nemo", "com.mitchellh.ghostty", "be.fuze.Settings", "be.fuze.Channel"]

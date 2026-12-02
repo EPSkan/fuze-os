@@ -6,12 +6,12 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 cleanup() {
-  vm "for key in enabled pinned show_running show_trash autohide position magnification; do fuze config reset dock.\$key; done; nautilus -q" >/dev/null 2>&1 || true
+  vm "for key in enabled pinned show_running show_trash autohide position magnification; do fuze config reset dock.\$key; done; nemo -q" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 cleanup
 vm "hyprctl dispatch 'hl.dsp.focus({ workspace = 16 })' >/dev/null"
-vm 'fuze config set dock.enabled true; fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.magnification 2; fuze config set dock.pinned "[\"org.gnome.Nautilus\", \"com.mitchellh.ghostty\", \"be.fuze.Settings\"]"'
+vm 'fuze config set dock.enabled true; fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.magnification 2; fuze config set dock.pinned "[\"nemo\", \"com.mitchellh.ghostty\", \"be.fuze.Settings\"]"'
 
 read -r name mx my mw mh < <(vm "hyprctl monitors -j | jq -r '.[0] | \"\(.name) \(.x) \(.y) \((.width / .scale) | floor) \((.height / .scale) | floor)\"'")
 size=$(vm 'fuze config get dock.icon_size')
@@ -70,6 +70,6 @@ vm 'fuze config set dock.autohide false'
 sleep 1
 # shellcheck disable=SC2086
 "$ROOT/tools/vm" click $files_edge
-wait_for 1 "$(count_of org.gnome.Nautilus)" 60 \
+wait_for 1 "$(count_of nemo)" 60 \
   || fail "dock edge: a click on the screen edge under Files did not open it"
 pass "dock edge: the pointer on the screen edge swells the icons one by one and a click there opens the app, bottom, left, right and autohidden"

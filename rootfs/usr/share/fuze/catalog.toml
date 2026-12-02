@@ -41,12 +41,3 @@ name = "Obsidian"
 x86_64 = ["obsidian"]
 appimage = { aarch64 = "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.14.4/Obsidian-1.14.4-arm64.AppImage" }
 class = "md.obsidian.Obsidian"
-
-# A second file manager, for what Nautilus dropped (two panes, compact view). Its entry says
-# "Files", as Nautilus's does: a pacman hook names it Nemo (fuze-nemo-name.hook).
-[[apps]]
-app = "nemo"
-name = "Nemo"
-packages = ["nemo"]
-config = "nemo"
-dconf = "/org/nemo/"

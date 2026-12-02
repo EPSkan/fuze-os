@@ -11,21 +11,21 @@ pixels() {
 
 class=be.fuze.controls
 before=$(addresses "$class")
-files_before=$(addresses org.gnome.Nautilus)
+files_before=$(addresses nemo)
 cleanup() {
   if (( $? != 0 )); then
     "$ROOT/tools/vm" shot "$ROOT/build/window-controls-failure.png" >/dev/null 2>&1 || true
   fi
   "$ROOT/tools/vm" button left up >/dev/null 2>&1 || true
   close_new "$class" "$before" >/dev/null 2>&1 || true
-  close_new org.gnome.Nautilus "$files_before" >/dev/null 2>&1 || true
+  close_new nemo "$files_before" >/dev/null 2>&1 || true
   close_new be.fuze.controls-browser "" >/dev/null 2>&1 || true
   # shellcheck disable=SC2016
   vm 'for key in enabled pinned show_running show_trash magnification autohide position; do fuze config reset dock.$key; done; fuze config reset theme.window.decoration; fuze config reset theme.window.control_style; fuze config reset theme.animation.enabled; hyprctl eval "hl.config({ binds = { drag_threshold = 0 } })"' >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-vm 'fuze config set theme.animation.enabled false; fuze config set theme.window.decoration macos; fuze config set dock.enabled true; fuze config set dock.position bottom; fuze config set dock.autohide false; fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.magnification 1; fuze config set dock.pinned "[\"org.gnome.Nautilus\"]"; hyprctl dispatch "hl.dsp.focus({ workspace = 16 })" >/dev/null'
+vm 'fuze config set theme.animation.enabled false; fuze config set theme.window.decoration macos; fuze config set dock.enabled true; fuze config set dock.position bottom; fuze config set dock.autohide false; fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.magnification 1; fuze config set dock.pinned "[\"nemo\"]"; hyprctl dispatch "hl.dsp.focus({ workspace = 16 })" >/dev/null'
 vm "hyprctl dispatch 'hl.dsp.exec_cmd(\"uwsm app -- ghostty --class=$class --title=Fuze-controls-test\")' >/dev/null"
 wait_for true "hyprctl clients -j | jq 'any(.[]; .class == \"$class\")'" 60 || fail "controls: terminal did not open"
 address=$(addresses "$class" | tail -n1)
@@ -109,8 +109,8 @@ region="$(( x + width - close_center - icon / 2 )),$(( y - bar_height / 2 - icon
 wait_for 0 "hyprctl clients -j | jq '[.[] | select(.address == \"$address\")] | length'" || fail "controls: the server close button did nothing"
 
 vm 'fuze config set theme.window.decoration macos; hyprctl eval "hl.config({ binds = { drag_threshold = 0 } })"; hyprctl eval "fuze.pads.toggle(\"files\")"' >/dev/null
-wait_for true "hyprctl clients -j | jq 'any(.[]; .class == \"org.gnome.Nautilus\")'" 60 || fail "controls: Files did not open"
-files=$(addresses org.gnome.Nautilus | tail -n1)
+wait_for true "hyprctl clients -j | jq 'any(.[]; .class == \"nemo\")'" 60 || fail "controls: Files did not open"
+files=$(addresses nemo | tail -n1)
 files_client="hyprctl clients -j | jq '.[] | select(.address == \"$files\")'"
 [[ $(vm "hyprctl -j decorations address:$files | jq '[.[] | select(.decorationName == \"Hyprbar\")] | length'") == 0 ]] \
   || fail "controls: Files has two title bars"

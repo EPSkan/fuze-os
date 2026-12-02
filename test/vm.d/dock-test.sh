@@ -6,16 +6,16 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 layers="hyprctl layers -j | jq '[.. | objects | select(.namespace? == \"fuze-dock\")] | length'"
-nautilus=$(count_of org.gnome.Nautilus)
+nemo=$(count_of nemo)
 cleanup() {
-  vm "for key in enabled pinned show_running show_trash autohide position magnification; do fuze config reset dock.\$key; done; nautilus -q" >/dev/null 2>&1 || true
+  vm "for key in enabled pinned show_running show_trash autohide position magnification; do fuze config reset dock.\$key; done; nemo -q" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 cleanup
 vm "hyprctl dispatch 'hl.dsp.focus({ workspace = 16 })' >/dev/null"
 
 # Only pinned apps, so where each icon sits is known.
-vm 'fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.pinned "[\"org.gnome.Nautilus\", \"com.mitchellh.ghostty\", \"be.fuze.Settings\"]"; fuze config set dock.enabled true'
+vm 'fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.pinned "[\"nemo\", \"com.mitchellh.ghostty\", \"be.fuze.Settings\"]"; fuze config set dock.enabled true'
 wait_for 1 "$layers" 30 || fail "dock: not shown once turned on"
 
 read -r width height < <(vm "hyprctl monitors -j | jq -r '.[0] | \"\((.width / .scale) | floor) \((.height / .scale) | floor)\"'")
@@ -28,21 +28,21 @@ length=$(( 3 * size + 2 * gap + 2 * padding ))
 icon_x() { echo $(( (width - length) / 2 + padding + $1 * (size + gap) + size / 2 )); }
 icon_y=$(( height - margin - padding - size / 2 ))
 
-before=$(vm "$nautilus")
+before=$(vm "$nemo")
 "$ROOT/tools/vm" click "$(icon_x 0)" "$icon_y"
-wait_for $(( before + 1 )) "$nautilus" 60 || fail "dock: a click on Files did not open it"
-bottom=$(vm "hyprctl clients -j | jq '[.[] | select(.class == \"org.gnome.Nautilus\") | .at[1] + .size[1]] | max'")
+wait_for $(( before + 1 )) "$nemo" 60 || fail "dock: a click on Files did not open it"
+bottom=$(vm "hyprctl clients -j | jq '[.[] | select(.class == \"nemo\") | .at[1] + .size[1]] | max'")
 (( bottom <= height - margin - size - 2 * padding )) || fail "dock: a window covers the dock (bottom at $bottom)"
 
 "$ROOT/tools/vm" drag "$(icon_x 0)" "$icon_y" "$(icon_x 2)" "$icon_y"
-wait_for '["com.mitchellh.ghostty","be.fuze.Settings","org.gnome.Nautilus"]' "fuze config get dock.pinned --json | jq -c ." \
+wait_for '["com.mitchellh.ghostty","be.fuze.Settings","nemo"]' "fuze config get dock.pinned --json | jq -c ." \
   || fail "dock: dragging Files to the end did not reorder the pinned apps"
 "$ROOT/tools/vm" drag "$(icon_x 0)" "$icon_y" "$(icon_x 0)" $(( height / 2 ))
-wait_for '["be.fuze.Settings","org.gnome.Nautilus"]' "fuze config get dock.pinned --json | jq -c ." \
+wait_for '["be.fuze.Settings","nemo"]' "fuze config get dock.pinned --json | jq -c ." \
   || fail "dock: dragging an icon away did not unpin it"
 
-vm 'fuze config set dock.pinned "[\"org.gnome.Nautilus\"]"; fuze config set dock.magnification 1'
-files=$(addresses org.gnome.Nautilus | tail -n1)
+vm 'fuze config set dock.pinned "[\"nemo\"]"; fuze config set dock.magnification 1'
+files=$(addresses nemo | tail -n1)
 client="hyprctl clients -j | jq '.[] | select(.address == \"$files\")'"
 workspace=$(vm "$client | jq -r .workspace.name")
 reserve=$(( margin + size + 2 * padding ))

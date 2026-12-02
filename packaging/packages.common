@@ -75,9 +75,10 @@ noto-fonts-cjk
 # The same JetBrains Mono, Nerd Font build: icons for the prompt and terminal tools
 ttf-jetbrains-mono-nerd
 
-# File manager: Nautilus (GTK4/libadwaita) for its clean look, Sushi for Quick Look on Space.
-nautilus
-sushi
+# File manager: Nemo, for two panes, a compact view and its settings (docs/apps.md), in the
+# interface language through the Cinnamon translations.
+nemo
+cinnamon-translations
 # Phones (MTP) and network shares (SMB) in the sidebar
 gvfs
 gvfs-mtp

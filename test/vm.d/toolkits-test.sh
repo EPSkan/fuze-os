@@ -11,7 +11,7 @@ vm 'pacman -Q gtk3-demos >/dev/null 2>&1 || sudo pacman -S --noconfirm --needed 
 # class|command, each on its own workspace from 11 so every window fills its screen, launched as
 # the launcher does (uwsm app: the session environment, with QT_QPA_PLATFORMTHEME).
 apps=(
-  "org.gnome.Nautilus|nautilus --new-window"
+  "nemo|nemo"
   "be.fuze.Settings|fuze-settings"
   "gtk3-widget-factory|gtk3-widget-factory"
   "qt6ct|qt6ct"
@@ -19,7 +19,7 @@ apps=(
 )
 classes=$(printf '%s\n' "${apps[@]}" | cut -d'|' -f1 | paste -sd'|' -)
 cleanup() {
-  vm "pkill -x gtk3-widget-fac; pkill -x qt6ct; pkill -x qt5ct; pkill -x fuze-settings; nautilus -q" >/dev/null 2>&1 || true
+  vm "pkill -x gtk3-widget-fac; pkill -x qt6ct; pkill -x qt5ct; pkill -x fuze-settings; nemo -q" >/dev/null 2>&1 || true
   vm 'fuze config reset appearance.mode; fuze config reset appearance.translucent' >/dev/null 2>&1 || true
   vm "hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })' >/dev/null" || true
 }

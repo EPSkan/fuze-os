@@ -8,8 +8,8 @@ Le 25/11/2026, le mainteneur demande que Fichiers et Réglages aient des icônes
 
 ## Décision
 
-- `fuze-app-icons` pose deux dessins parmi ceux du pack, avant les filtres : `be.fuze.Settings` (le F en `brand.paper` sur une tuile `brand.red`) et `org.gnome.Nautilus` (la face de Didier, qui remplace le Finder). `packaging/fuze-app-icons/own.js` les compose depuis `fuze-head.svg`, `didier.svg` et les jetons `[brand.pack_icon]` du thème, la grille mesurée dans le pack.
-- Réglages déclare `Icon=be.fuze.Settings` (au lieu de `preferences-system`, nom générique que d'autres apps prennent aussi). Le dessin de Fichiers garde le nom que Nautilus déclare.
+- `fuze-app-icons` pose deux dessins parmi ceux du pack, avant les filtres : `be.fuze.Settings` (le F en `brand.paper` sur une tuile `brand.red`) et `system-file-manager` (la face de Didier, qui remplace le Finder ; d'abord `org.gnome.Nautilus`, passé à Nemo par l'ADR 0071). `packaging/fuze-app-icons/own.js` les compose depuis `fuze-head.svg`, `didier.svg` et les jetons `[brand.pack_icon]` du thème, la grille mesurée dans le pack.
+- Réglages déclare `Icon=be.fuze.Settings` (au lieu de `preferences-system`, nom générique que d'autres apps prennent aussi). Le dessin de Fichiers garde le nom que Nemo déclare.
 - Chaque tuile a un liseré clair, de l'épaisseur de celui du terminal dans le pack : teintées en rouge sombre par le filtre `fuze`, les tuiles se perdaient sur un fond sombre.
 - Rectangles, chemins et transformations seulement : le shell dessine les icônes avec Qt SVG, sans `<svg>` imbriqué ni masque.
 - Ils passent par les mêmes filtres que les autres : gris en `mono`, rouge en `fuze`.
