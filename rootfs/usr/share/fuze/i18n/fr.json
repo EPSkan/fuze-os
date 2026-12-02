@@ -1139,7 +1139,6 @@
   "installation did not complete": "L’installation n’a pas abouti",
   "Open the installer, discover targets or apply a confirmed installation plan": "Ouvrir l’installateur, consulter les cibles ou appliquer un plan d’installation confirmé",
   "Open the keyboard-operated installer; simulation never modifies a real disk": "Ouvrir l’installateur au clavier. La simulation ne modifie aucun disque réel",
-  "Exercise the installer with fictional disks; accepts one JSON request on stdin": "Tester l’installateur avec des disques fictifs. Accepte une demande JSON sur l’entrée standard",
   "Install on a confirmed disk or existing partitions. Settings and secrets arrive only on stdin": "Installer sur le disque confirmé ou des partitions existantes. Les réglages et secrets passent uniquement par l’entrée standard",
   "List disks, their partitions and reasons a disk cannot be selected, as JSON": "Lister les disques, leurs partitions et les motifs de refus, en JSON",
   "Preview a whole-disk or existing-partition installation without writes, as JSON": "Prévisualiser l’installation sur un disque ou des partitions existantes sans aucune écriture, en JSON",

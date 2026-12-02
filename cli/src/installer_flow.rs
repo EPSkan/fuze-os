@@ -156,7 +156,7 @@ pub fn simulate(request: &Json) -> Result<Json> {
             }),
         );
     }
-    if !["review", "run"].contains(&operation) {
+    if operation != "run" {
         return Err(tr("unknown installation operation").into());
     }
     let mut errors = validate(&request["settings"]);
@@ -175,10 +175,10 @@ pub fn simulate(request: &Json) -> Result<Json> {
             }),
         );
     }
-    if operation == "run" && request["confirmed"] != true {
+    if request["confirmed"] != true {
         errors.insert("confirmation".into(), json!("confirmation_required"));
     }
-    if operation == "run" && scenario == "disk_removed" {
+    if scenario == "disk_removed" {
         errors.insert("disk".into(), json!("disk_changed"));
     }
     if !errors.is_empty() {

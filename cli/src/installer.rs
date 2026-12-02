@@ -38,8 +38,6 @@ pub enum InstallAction {
         #[arg(long)]
         update_repo: Option<String>,
     },
-    /// Exercise the installer with fictional disks; accepts one JSON request on stdin.
-    Simulate,
     /// Install on a confirmed disk or existing partitions. Settings and secrets arrive only on stdin.
     Apply {
         #[arg(long)]
@@ -81,10 +79,6 @@ pub fn run(action: InstallAction) -> Result {
                 update_repo.as_deref(),
             );
         }
-        InstallAction::Simulate => {
-            println!("{}", flow::simulate(&flow::read_request()?)?);
-            return Ok(());
-        }
         InstallAction::Apply {
             source,
             repo,
@@ -108,7 +102,7 @@ pub fn run(action: InstallAction) -> Result {
             std::env::consts::ARCH,
             uefi_boot()?,
         )?,
-        InstallAction::Simulate | InstallAction::Apply { .. } | InstallAction::Tui { .. } => {
+        InstallAction::Apply { .. } | InstallAction::Tui { .. } => {
             unreachable!()
         }
     };
