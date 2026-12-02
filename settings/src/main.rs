@@ -130,13 +130,7 @@ fn main() -> gtk::glib::ExitCode {
         .flags(gtk::gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
     app.connect_startup(|app| {
-        gtk::Widget::set_default_direction(
-            if ::fuze::i18n::export()["metadata"]["direction"] == "rtl" {
-                gtk::TextDirection::Rtl
-            } else {
-                gtk::TextDirection::Ltr
-            },
-        );
+        fuze_settings::set_direction();
         appearance::watch_style(app);
         let style = gtk::CssProvider::new();
         style.load_from_string(include_str!("style.css"));

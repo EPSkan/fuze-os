@@ -30,15 +30,7 @@ fn main() -> gtk::glib::ExitCode {
     let application = adw::Application::builder()
         .application_id("be.fuze.Contacts")
         .build();
-    application.connect_startup(|_| {
-        gtk::Widget::set_default_direction(
-            if fuze::i18n::export()["metadata"]["direction"] == "rtl" {
-                gtk::TextDirection::Rtl
-            } else {
-                gtk::TextDirection::Ltr
-            },
-        );
-    });
+    application.connect_startup(|_| fuze_settings::set_direction());
     application.connect_activate(|application| {
         if let Some(window) = application.active_window() {
             window.present();
