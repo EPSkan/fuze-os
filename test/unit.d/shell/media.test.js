@@ -38,9 +38,3 @@ test("clock: minutes and seconds, hours past an hour", () => {
   assert.equal(media.clock(3725), "1:02:05")
   assert.equal(media.clock(undefined), "0:00")
 })
-
-test("progress", () => {
-  assert.equal(media.progress(30, 120), 0.25)
-  assert.equal(media.progress(30, 0), 0)
-  assert.equal(media.progress(200, 120), 1)
-})

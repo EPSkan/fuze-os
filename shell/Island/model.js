@@ -28,11 +28,6 @@ function keyboard(mode) {
   return "none"
 }
 
-// What the user opened, a click elsewhere closes.
-function catchesClicks(state) {
-  return state.open !== ""
-}
-
 // The island of one screen between events. It opens on a click or the launcher's shortcut,
 // never under the pointer alone: it sits where the pointer goes for the top of a window. What
 // is open is one thing at most: "" (nothing), "home" (the panel), "launcher" (the panel's field
@@ -74,13 +69,6 @@ function notificationTimeout(urgency, expireTimeout, settingSeconds) {
 // Do not disturb holds every notification back from the island, except critical ones.
 function shouldShow(urgency, doNotDisturb) {
   return !doNotDisturb || urgency === "Critical"
-}
-
-// The island's banners once `incoming` arrives: it shows at once, rather than after the ones
-// before it, which are old news by then and stay in the history. A critical one waits its turn
-// again after it, as it stays until dismissed.
-function bannersWith(banners, incoming, critical) {
-  return [incoming].concat(banners.filter(critical))
 }
 
 // The history grouped by app, the app with the newest notification first, newest first within.
@@ -178,4 +166,4 @@ function wheelLevel(level, angleDelta, pixelDelta) {
   return Math.max(0, Math.min(1, level + change))
 }
 
-if (typeof module !== "undefined") module.exports = { rest, next, keyboard, catchesClicks, shouldShow, bannersWith, groupByApp, overflow, sliderValue, wheelLevel, mode, notificationTimeout, parseBrightness, padFromWorkspace, padItems, rankApps, launcherResults, contains }
+if (typeof module !== "undefined") module.exports = { rest, next, keyboard, shouldShow, groupByApp, overflow, sliderValue, wheelLevel, mode, notificationTimeout, parseBrightness, padFromWorkspace, padItems, rankApps, launcherResults, contains }

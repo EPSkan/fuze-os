@@ -105,16 +105,6 @@ test("slider: pointer position and scrolling, clamped", () => {
   assert.equal(model.wheelLevel(0.01, 0, -30), 0)
 })
 
-test("notifications: the newest takes the island, a critical one comes back after it", () => {
-  const critical = n => n.urgency === "Critical"
-  const old = { urgency: "Normal" }
-  const alarm = { urgency: "Critical" }
-  const latest = { urgency: "Normal" }
-  assert.deepEqual(model.bannersWith([], old, critical), [old])
-  assert.deepEqual(model.bannersWith([old], latest, critical), [latest])
-  assert.deepEqual(model.bannersWith([alarm, old], latest, critical), [latest, alarm])
-})
-
 test("notifications: do not disturb, grouping, history limit", () => {
   assert.equal(model.shouldShow("Normal", false), true)
   assert.equal(model.shouldShow("Normal", true), false)
@@ -184,10 +174,6 @@ test("the keyboard: all of it to type, on demand to click, none at rest", () => 
   for (const mode of ["polkit", "home", "launcher", "clipboard"]) assert.equal(model.keyboard(mode), "exclusive")
   for (const mode of ["center", "control", "notification"]) assert.equal(model.keyboard(mode), "onDemand")
   for (const mode of ["idle", "osd", "pads", "activity"]) assert.equal(model.keyboard(mode), "none")
-})
-test("a click elsewhere closes whatever is open, nothing at rest", () => {
-  assert.equal(model.catchesClicks(island([["toggle", "home"]])), true)
-  assert.equal(model.catchesClicks(model.rest), false)
 })
 test("a notification during a search waits, the field keeps what was typed", () => {
   const state = island([["toggle", "home"], ["type", "fir"]])

@@ -36,9 +36,4 @@ function clock(seconds) {
   return hours ? `${hours}:${pad(minutes)}:${pad(total % 60)}` : `${minutes}:${pad(total % 60)}`
 }
 
-// Share of the track played, 0 to 1; 0 when the length is unknown.
-function progress(position, length) {
-  return length > 0 ? Math.max(0, Math.min(1, position / length)) : 0
-}
-
-if (typeof module !== "undefined") module.exports = { pickPlayer, artworkSource, webArtwork, clock, progress }
+if (typeof module !== "undefined") module.exports = { pickPlayer, artworkSource, webArtwork, clock }

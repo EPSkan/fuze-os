@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import "media.js" as MediaModel
+import "model.js" as Model
 
 // The playing track, as a card: its art large on the left, the title, the artist and the controls
 // beside it, then where it is as a thin line between the time played and the time left (click or
@@ -85,7 +86,7 @@ Item {
     height: root.tokens.slider.height * 2
     thickness: Math.max(1, root.tokens.slider.height / 2)
     enabled: root.player?.canSeek ?? false
-    value: MediaModel.progress(root.player?.position ?? 0, root.player?.length ?? 0)
+    value: Model.sliderValue(root.player?.position ?? 0, root.player?.length ?? 0)
     onMoved: value => root.player.position = value * root.player.length
   }
 
