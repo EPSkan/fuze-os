@@ -238,7 +238,7 @@ Scope {
 
       Rectangle {
         anchors.fill: parent
-        color: root.tokens.color.island
+        color: root.tokens.color.blackout
         opacity: 0
         Component.onCompleted: opacity = 1
         Behavior on opacity { NumberAnimation { duration: dimmed.interval } }

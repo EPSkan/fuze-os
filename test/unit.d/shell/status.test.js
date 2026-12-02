@@ -79,3 +79,12 @@ test("usb: a disk added under a USB port, nothing else", () => {
   assert.equal(status.usbDiskAdded(line("add", "/devices/pci0000:00/0000:00:1d.0/nvme/nvme0/nvme0n1")), false)
   assert.equal(status.usbDiskAdded("monitor will print the received events for:"), false)
 })
+
+test("the panel's buttons: each status opens its section, a link that is up is lit, the shortcuts follow", () => {
+  const items = [{ id: "network", icon: "wifi" }, { id: "bluetooth", icon: "bluetooth-off" }, { id: "sound", icon: "speaker-high" }]
+  const buttons = status.buttons(items, [{ icon: "bell", open: "center" }])
+  assert.deepEqual(buttons.map(button => button.tab || button.open), ["network", "bluetooth", "sound", "center"])
+  assert.deepEqual(buttons.map(button => button.lit), [true, false, false, false])
+  assert.equal(status.buttons([{ id: "network", icon: "wifi-off" }, { id: "bluetooth", icon: "bluetooth" }], [])[0].lit, false)
+  assert.equal(status.buttons([{ id: "bluetooth", icon: "bluetooth" }], [])[0].lit, true)
+})

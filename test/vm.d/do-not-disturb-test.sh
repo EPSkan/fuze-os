@@ -17,9 +17,9 @@ trap cleanup EXIT
 
 vm 'fuze config set notifications.do_not_disturb false'
 theme() { vm "fuze config get theme.$1"; }
-# The switch ends the history's first row, on the island's right padding.
+# The switch ends the history's first row, under the way back, on the island's right padding.
 right=$(( x + width / 2 + $(theme island.notification_width) / 2 - $(theme toggle.width) / 2 ))
-top=$(( y + $(theme window.gap_outer) + $(theme island.padding) / 2 + $(theme island.gap) / 2 + $(theme island.row_height) / 2 ))
+top=$(( y + $(theme island.padding) / 2 + $(theme icon.size) * 7 / 4 + $(theme island.gap) / 2 + $(theme island.row_height) / 2 ))
 
 vm 'fuze-shell ipc call notifications toggle'
 wait_for center "$mode" || fail "do not disturb: the history did not open"

@@ -1,99 +1,66 @@
 // Island logic, kept free of QML so Node can test it (test/unit.d/shell).
 
-// What the island shows, most urgent first: a password request, the launcher or the notification
-// history the user asked for, a level that just changed, a notification, what the system is doing
-// (an app installing), the open pad's row, the track the pointer opened, then the time. A long
-// activity never holds a notification back. The pad row beats the track: the pointer rests there
-// to pick a pad.
+// What the island shows, most urgent first: a password request, what the user opened (a search,
+// the clipboard, the notification history, a status section, the panel), a level that just
+// changed, a notification, what the system is doing (an app installing), the open pad's row,
+// then the island at rest. A long activity never holds a notification back. The open panel has
+// its own volume slider, so a level changing under it does not take the island away.
 function mode(state) {
   if (state.authenticating) return "polkit"
   if (state.launcherOpen) return "launcher"
   if (state.clipboardOpen) return "clipboard"
   if (state.centerOpen) return "center"
+  if (state.controlOpen) return "control"
+  if (state.homeOpen) return "home"
   if (state.osd) return "osd"
   if (state.notification) return "notification"
   if (state.activity) return "activity"
   if (state.openPad) return "pads"
-  if (state.mediaOpen) return "media"
   return "idle"
 }
 
-// How the island takes the keyboard: all of it while the launcher, a password prompt or the
-// field under the pointer waits for typing; on demand while something open can be clicked into
-// (the history, a notification, the status card); none at rest, so typing goes to the windows.
-function keyboard(mode, hoverTyping, controlOpen) {
-  if (mode === "launcher" || mode === "polkit" || mode === "clipboard" || hoverTyping) return "exclusive"
-  if (mode === "center" || mode === "notification" || controlOpen) return "onDemand"
+// How the island takes the keyboard: all of it while a field or a password prompt waits for
+// typing; on demand while something open can be clicked into (the history, a status section, a
+// notification); none at rest, so typing goes to the windows.
+function keyboard(mode) {
+  if (mode === "polkit" || mode === "home" || mode === "launcher" || mode === "clipboard") return "exclusive"
+  if (mode === "center" || mode === "control" || mode === "notification") return "onDemand"
   return "none"
 }
 
-// What the user opened from the island and a click elsewhere closes.
-function catchesClicks(mode, controlOpen) {
-  return mode === "launcher" || mode === "center" || mode === "media" || mode === "clipboard" || controlOpen
+// What the user opened, a click elsewhere closes.
+function catchesClicks(state) {
+  return state.open !== ""
 }
 
-// The field under the pointer takes the keyboard, so typing opens the launcher. When the launcher
-// closes with the pointer still on the field, the field is parked: it waits for the pointer to
-// leave before taking the keyboard again, or Escape would open the launcher back at once.
-function parked(wasParked, previousMode, mode, hovered) {
-  if (!hovered) return false
-  if (previousMode === "launcher" && mode !== "launcher") return true
-  return wasParked
-}
+// The island of one screen between events. It opens on a click or the launcher's shortcut,
+// never under the pointer alone: it sits where the pointer goes for the top of a window. What
+// is open is one thing at most: "" (nothing), "home" (the panel), "launcher" (the panel's field
+// once something is typed), "clipboard", "center" (the notification history) or "control" (a
+// status section, on `tab`). `query` is what the field holds.
+const rest = { open: "", tab: "calendar", query: "" }
 
-function hoverTyping(mode, hovered, isParked) {
-  return mode === "idle" && hovered && !isParked
-}
-
-// Leaving closes an empty search or transient centre content; click-opened status menus stay.
-function closedOnLeave(mode, query) {
-  return {
-    media: true,
-    center: mode === "center",
-    launcher: mode === "launcher" && query === "",
-  }
-}
-
-// The island of one screen between events. What the user opened there is one thing at most, so
-// opening one closes the other: "" (nothing), "launcher", "clipboard", "center" (the
-// notification history), "media" (the track its art opened) or "control" (the status card, on
-// `tab`). `field` and `inside` say whether the pointer is on the field or on any of the bar's
-// shapes, `query` what the field holds.
-const rest = { open: "", tab: "calendar", query: "", field: false, inside: false, parked: false }
-
-// The state after an event: "open", "toggle" or "close" a thing ("close" with none closes
-// whatever is open: Escape, a click elsewhere), "status" for a click on a status tab, "field"
-// and "inside" as the pointer comes and goes, "leave" once it has been away for the theme's
-// grace period, "type" as the field's text changes.
+// The state after an event: "toggle" or "open" a thing (the shortcut toggling the panel closes
+// a search too), "status" for a section of the panel, "back" from a section to the panel,
+// "close" (with none, whatever is open: Escape, a click elsewhere), "type" as the field's text
+// changes.
 function next(state, event, value) {
   const after = Object.assign({}, state)
   if (event === "open") after.open = value
-  else if (event === "toggle") after.open = state.open === value ? "" : value
+  else if (event === "toggle") after.open = state.open === value || (value === "home" && state.open === "launcher") ? "" : value
   else if (event === "close" && (!value || state.open === value)) after.open = ""
+  else if (event === "back" && state.open !== "") after.open = "home"
   else if (event === "status") {
-    after.open = state.open === "control" && state.tab === value ? "" : "control"
+    after.open = "control"
     after.tab = value
-  } else if (event === "field") after.field = value
-  else if (event === "inside") after.inside = value
-  // The pointer may be back by the time the delay ends.
-  else if (event === "leave" && !state.inside && closedOnLeave(state.open, state.query)[state.open]) after.open = ""
-  else if (event === "type") {
+  } else if (event === "type" && state.open !== "") {
     after.query = value
-    if (value !== "" && state.open !== "clipboard") after.open = "launcher"
+    if (state.open === "home" && value !== "") after.open = "launcher"
+    else if (state.open === "launcher" && value === "") after.open = "home"
   }
-  // Only the launcher keeps what was typed: the field opens empty as anything else.
+  // Only a search keeps what was typed: the field opens empty as anything else.
   if (after.open !== state.open && after.open !== "launcher") after.query = ""
-  after.parked = parked(state.parked, state.open, after.open, after.field)
   return after
-}
-
-// Which of the bar's shapes holds the keys, one at a time or they reach none: a password prompt
-// first, then the status card the user opened, then the field while it takes typing.
-function keyHolder(state, mode) {
-  if (mode === "polkit") return "island"
-  if (state.open === "control") return "control"
-  if (mode === "launcher" || mode === "clipboard" || hoverTyping(mode, state.field, state.parked)) return "field"
-  return mode === "idle" ? "" : "island"
 }
 
 // How long a notification stays, in ms; 0 keeps it until dismissed. Critical ones always stay;
@@ -211,4 +178,4 @@ function wheelLevel(level, angleDelta, pixelDelta) {
   return Math.max(0, Math.min(1, level + change))
 }
 
-if (typeof module !== "undefined") module.exports = { rest, next, keyHolder, keyboard, catchesClicks, parked, hoverTyping, closedOnLeave, shouldShow, bannersWith, groupByApp, overflow, sliderValue, wheelLevel, mode, notificationTimeout, parseBrightness, padFromWorkspace, padItems, rankApps, launcherResults, contains }
+if (typeof module !== "undefined") module.exports = { rest, next, keyboard, catchesClicks, shouldShow, bannersWith, groupByApp, overflow, sliderValue, wheelLevel, mode, notificationTimeout, parseBrightness, padFromWorkspace, padItems, rankApps, launcherResults, contains }

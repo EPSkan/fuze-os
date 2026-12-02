@@ -49,7 +49,7 @@ ShellRoot {
         Hyprland.dispatch(`hl.dsp.focus({ workspace = ${added} })`)
       } else if (step === "adding") {
         if (!slot(added)) return
-        // A drop and its gap arriving at once would widen the capsule by both.
+        // A drop and its gap arriving at once would widen the island by both.
         if (dots.implicitWidth - before >= dots.tokens.island.gap) { console.error("a new drop appeared at its full size"); Qt.exit(1); return }
         step = "growing"
         settle.start()

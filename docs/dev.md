@@ -53,7 +53,7 @@ Sans `--window`, la VM tourne sans écran : c'est ce qu'utilisent les tests et u
 
 1. Modifier le code dans le dépôt. Le dépôt est monté dans la VM (`/srv/fuze-os`, lecture seule).
 2. `tools/vm deploy` : reconstruit le paquet `fuze` et l'installe dans la VM avec pacman, comme sur une vraie machine, puis relance le shell.
-3. Regarder : `tools/vm shot` (capture de tous les écrans), `tools/vm ssh '<commande>'`, `tools/vm key meta_l spc` (touches), `tools/vm click 400 300`, `tools/vm move`, `tools/vm drag`. Pour une animation : `tools/anim record` la filme au ralenti dans chaque scénario de la barre, `tools/anim serve` l'ouvre dans le navigateur (pause, image par image, ×0,5, ×0,25), voir l'ADR 0023.
+3. Regarder : `tools/vm shot` (capture de tous les écrans), `tools/vm ssh '<commande>'`, `tools/vm key meta_l spc` (touches), `tools/vm click 400 300`, `tools/vm move`, `tools/vm drag`. Pour une animation : `tools/anim record` la filme au ralenti dans chaque scénario de l'encoche, `tools/anim serve` l'ouvre dans le navigateur (pause, image par image, ×0,5, ×0,25), voir l'ADR 0023.
 4. Prouver : `test/all` (le hook `pre-commit` le lance). `tools/vm test` (tests d'acceptation, `test/vm.d/`) se lance à la main, par un humain (ADR 0045).
 5. `tools/vm reset` repart d'une image propre. `tools/vm build` la reconstruit quand `tools/image` ou les listes de paquets changent.
 

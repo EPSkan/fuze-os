@@ -2,8 +2,7 @@ import QtQuick
 import "spring.js" as Spring
 
 // A number that follows `to` like a Motion spring: a spring of the theme (animation.spring, its
-// duration and bounce), started after `delay`, and keeping its velocity when a new target
-// interrupts it.
+// duration and bounce), keeping its velocity when a new target interrupts it.
 // `jump()` sets a value at once, for where an animation starts, with the speed another spring had
 // there when it hands over; `go()` sets the target and starts even when the target is unchanged
 // (after a jump).
@@ -14,7 +13,6 @@ Item {
   property real value: to
   property real velocity: 0
   required property var spring
-  property int delay: 0
   // Motion's resting thresholds: pixels by default; scale and opacity want finer ones.
   property real restDelta: 0.5
   property real restSpeed: 2
@@ -53,7 +51,7 @@ Item {
     }
     start = value - to
     startVelocity = velocity
-    elapsed = frames.running ? 0 : -delay / 1000
+    elapsed = 0
     frames.restart()
   }
 
@@ -64,8 +62,6 @@ Item {
 
     onTriggered: {
       root.elapsed += frameTime / root.pace
-      if (root.elapsed <= 0)
-        return
       const state = Spring.step(root.model, root.start, root.startVelocity, root.elapsed)
       if (Spring.resting(state.x, state.v, root.restDelta, root.restSpeed)) {
         stop()

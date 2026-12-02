@@ -169,7 +169,7 @@ Item {
       layer.effect: Glass {}
     }
 
-    // The island's own line: its black, height and words, so the password reads as the bar's
+    // The island's own line: its surface, height and words, so the password reads as the bar's
     // password does (PolkitView). What the system says swaps in where the hint was.
     Field {
       id: field
@@ -272,7 +272,7 @@ Item {
         }
       }
 
-      // A drop beside the line while a finger can unlock, as the bar's capsules sit beside it.
+      // A drop beside the line while a finger can unlock.
       Rectangle {
         x: parent.width + root.tokens.island.gap
         anchors.verticalCenter: parent.verticalCenter

@@ -60,4 +60,14 @@ function usbDiskAdded(line) {
   return /^UDEV\s.*\sadd\s+\S*\/usb\d.*\(block\)$/.test(line.trim())
 }
 
-if (typeof module !== "undefined") module.exports = { networkIcon, volumeIcon, bluetoothIcon, brightnessIcon, batteryIcon, batteryLevel, batteryLow, volumeMaxed, usbDiskAdded }
+// The round buttons of the island's panel: the status items, each opening its section and lit
+// while its link is up (a network connected, Bluetooth on), then the shortcuts as they are.
+function buttons(items, shortcuts) {
+  const off = ["wifi-off", "bluetooth-off"]
+  return items.map(item => Object.assign({}, item, {
+    tab: item.id,
+    lit: ["network", "bluetooth"].includes(item.id) && !off.includes(item.icon),
+  })).concat(shortcuts.map(shortcut => Object.assign({ lit: false }, shortcut)))
+}
+
+if (typeof module !== "undefined") module.exports = { buttons, networkIcon, volumeIcon, bluetoothIcon, brightnessIcon, batteryIcon, batteryLevel, batteryLow, volumeMaxed, usbDiskAdded }

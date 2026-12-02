@@ -11,8 +11,11 @@ Rectangle {
   implicitWidth: tokens.toggle.width
   implicitHeight: tokens.toggle.height
   radius: height / 2
-  color: tokens.color.island_highlight
-  border.color: tokens.color.island_text_dim
+  // A change of state fades, a change of theme does not.
+  property real lit: checked ? 1 : 0
+  Behavior on lit { NumberAnimation { duration: root.tokens.animation.fade * Settings.pace } }
+  color: Colors.mix(tokens.color.island_highlight, tokens.color.accent, lit)
+  border.color: Colors.mix(tokens.color.island_text_dim, tokens.color.accent, lit)
   border.width: 1
   scale: area.pressed && Settings.motion > 0 ? tokens.animation.press_scale : 1
 
@@ -35,10 +38,7 @@ Rectangle {
     width: diameter * (1 + stretch)
     height: diameter / (1 + stretch)
     radius: height / 2
-    // A change of state fades, a change of theme does not.
-    property real lit: root.checked ? 1 : 0
-    Behavior on lit { NumberAnimation { duration: root.tokens.animation.fade * Settings.pace } }
-    color: Colors.mix(root.tokens.color.island_text_dim, root.tokens.color.island_text, lit)
+    color: Colors.mix(root.tokens.color.island_text_dim, root.tokens.color.accent_text, root.lit)
   }
 
   MouseArea {

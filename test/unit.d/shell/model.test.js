@@ -3,7 +3,7 @@ const assert = require("node:assert/strict")
 const model = require("../../../shell/Island/model.js")
 
 test("island mode follows urgency", () => {
-  const all = { authenticating: true, launcherOpen: true, osd: true, notification: true, openPad: "music", mediaOpen: true, centerOpen: true }
+  const all = { authenticating: true, launcherOpen: true, osd: true, notification: true, openPad: "music", centerOpen: true }
   assert.equal(model.mode(all), "polkit")
   assert.equal(model.mode({ ...all, authenticating: false }), "launcher")
   assert.equal(model.mode({ ...all, authenticating: false, launcherOpen: false }), "center")
@@ -11,43 +11,8 @@ test("island mode follows urgency", () => {
   assert.equal(model.mode({ notification: true, activity: true }), "notification")
   assert.equal(model.mode({ activity: true, openPad: "music" }), "activity")
   assert.equal(model.mode({ notification: true, openPad: "music" }), "notification")
-  assert.equal(model.mode({ openPad: "music", mediaOpen: true }), "pads")
-  assert.equal(model.mode({ mediaOpen: true }), "media")
+  assert.equal(model.mode({ openPad: "music" }), "pads")
   assert.equal(model.mode({}), "idle")
-})
-
-test("island keyboard: typing states take it all, open panels on demand, rest none", () => {
-  assert.equal(model.keyboard("launcher", false, false), "exclusive")
-  assert.equal(model.keyboard("polkit", false, false), "exclusive")
-  assert.equal(model.keyboard("idle", true, false), "exclusive")
-  assert.equal(model.keyboard("notification", false, false), "onDemand")
-  assert.equal(model.keyboard("idle", false, true), "onDemand")
-  assert.equal(model.keyboard("idle", false, false), "none")
-  assert.equal(model.keyboard("osd", false, false), "none")
-})
-
-test("island clicks elsewhere close the launcher, history, track and status card only", () => {
-  for (const mode of ["launcher", "center", "media"]) assert.equal(model.catchesClicks(mode, false), true)
-  for (const mode of ["idle", "osd", "notification", "pads", "polkit"]) assert.equal(model.catchesClicks(mode, false), false)
-  assert.equal(model.catchesClicks("idle", true), true)
-})
-
-test("field parks when the launcher closes under the pointer, until the pointer leaves", () => {
-  let isParked = model.parked(false, "launcher", "idle", true)
-  assert.equal(isParked, true)
-  assert.equal(model.hoverTyping("idle", true, isParked), false)
-  isParked = model.parked(isParked, "idle", "idle", false)
-  assert.equal(isParked, false)
-  assert.equal(model.hoverTyping("idle", true, isParked), true)
-  assert.equal(model.parked(false, "launcher", "idle", false), false)
-  assert.equal(model.parked(false, "idle", "launcher", true), false)
-  assert.equal(model.hoverTyping("osd", true, false), false)
-})
-
-test("leaving: typed launcher stays", () => {
-  assert.deepEqual(model.closedOnLeave("launcher", ""), { media: true, center: false, launcher: true })
-  assert.equal(model.closedOnLeave("launcher", "fir").launcher, false)
-  assert.equal(model.closedOnLeave("center", "").center, true)
 })
 
 test("notification timeout: critical stays, sender wins, setting otherwise", () => {
@@ -166,87 +131,67 @@ test("notifications: do not disturb, grouping, history limit", () => {
   assert.deepEqual(model.overflow([mail1], 2), [])
 })
 
-test("clipboard takes focus and closes on outside clicks", () => {
-  assert.equal(model.mode({ clipboardOpen: true, notification: true }), "clipboard")
-  assert.equal(model.keyboard("clipboard", false, false), "exclusive")
-  assert.equal(model.catchesClicks("clipboard", false), true)
-})
-
 // The island after a run of events from rest, and its mode as the bar computes it.
 const island = events => events.reduce((state, [event, value]) => model.next(state, event, value), model.rest)
 const modeOf = (state, alerts) => model.mode(Object.assign({
+  homeOpen: state.open === "home",
   launcherOpen: state.open === "launcher",
   clipboardOpen: state.open === "clipboard",
   centerOpen: state.open === "center",
-  mediaOpen: state.open === "media",
+  controlOpen: state.open === "control",
 }, alerts))
-const keys = (state, alerts) => {
-  const mode = modeOf(state, alerts)
-  return model.keyboard(mode, model.hoverTyping(mode, state.field, state.parked), state.open === "control")
-}
 
-test("island: one thing open at a time, the last one asked for", () => {
-  let state = island([["status", "network"], ["toggle", "launcher"]])
-  assert.equal(state.open, "launcher")
-  state = model.next(state, "open", "center")
-  assert.equal(state.open, "center")
-  state = model.next(state, "status", "calendar")
-  assert.deepEqual([state.open, state.tab], ["control", "calendar"])
-  assert.equal(model.next(state, "status", "network").open, "control")
-  assert.equal(model.next(state, "status", "calendar").open, "")
-  assert.equal(model.next(state, "close", "launcher").open, "control")
-  assert.equal(model.next(state, "close").open, "")
+test("a click or the shortcut opens the panel, again closes it", () => {
+  assert.equal(island([["toggle", "home"]]).open, "home")
+  assert.equal(island([["toggle", "home"], ["toggle", "home"]]).open, "")
+  assert.equal(island([["toggle", "home"], ["type", "fi"], ["toggle", "home"]]).open, "")
 })
-
-// c83ed50: the password prompt lost its keys to the open status card.
-test("island: one shape holds the keys, a password prompt before the card", () => {
-  const state = island([["status", "network"]])
-  assert.equal(model.keyHolder(state, modeOf(state)), "control")
-  assert.equal(model.keyHolder(state, modeOf(state, { authenticating: true })), "island")
-  const closed = model.next(state, "status", "network")
-  assert.equal(model.keyHolder(closed, modeOf(closed, { notification: true })), "island")
-  assert.equal(model.keyHolder(closed, modeOf(closed)), "")
+test("typing searches, an emptied field is the panel again", () => {
+  assert.equal(island([["toggle", "home"], ["type", "fi"]]).open, "launcher")
+  const emptied = island([["toggle", "home"], ["type", "fi"], ["type", ""]])
+  assert.equal(emptied.open, "home")
+  assert.equal(emptied.query, "")
 })
-
-// 39518db: the field under the pointer takes the keyboard before the first key, not after it.
-test("island: the field takes the keyboard on hover, typing opens the launcher", () => {
-  let state = island([["inside", true], ["field", true]])
-  assert.equal(keys(state), "exclusive")
-  assert.equal(model.keyHolder(state, modeOf(state)), "field")
-  state = model.next(state, "type", "g")
-  assert.deepEqual([state.open, state.query], ["launcher", "g"])
-  assert.equal(keys(island([["field", true], ["field", false]])), "none")
+test("typing while closed changes nothing", () => {
+  assert.deepEqual(island([["type", "fi"]]), model.rest)
 })
-
-// b4d2db5: launching from hover typing must let the keyboard go, or the app cannot take focus.
-test("island: launching under the pointer releases the keyboard until the pointer leaves", () => {
-  let state = island([["inside", true], ["field", true], ["type", "g"], ["type", "gh"]])
-  assert.equal(keys(state), "exclusive")
-  state = model.next(state, "close", "launcher")
-  assert.deepEqual([state.open, state.query], ["", ""])
-  assert.equal(keys(state), "none")
-  state = island([["inside", true], ["field", true], ["type", "g"], ["close"]])
-  assert.equal(keys(state), "none")
-  state = model.next(model.next(state, "field", false), "field", true)
-  assert.equal(keys(state), "exclusive")
+test("a button opens its section, back returns to the panel, escape closes", () => {
+  const sound = island([["toggle", "home"], ["status", "sound"]])
+  assert.deepEqual([sound.open, sound.tab], ["control", "sound"])
+  assert.equal(island([["toggle", "home"], ["status", "sound"], ["back"]]).open, "home")
+  assert.equal(island([["toggle", "home"], ["open", "center"], ["back"]]).open, "home")
+  assert.equal(island([["toggle", "home"], ["status", "sound"], ["close"]]).open, "")
+  assert.equal(island([["back"]]).open, "")
 })
-
-// e1acdd4: the pointer coming back before the leave delay ends keeps what is open.
-test("island: leaving closes an empty search, coming back in time keeps it", () => {
-  let state = island([["inside", true], ["field", true], ["open", "launcher"], ["field", false], ["inside", false], ["inside", true], ["leave"]])
-  assert.equal(state.open, "launcher")
-  state = model.next(model.next(state, "inside", false), "leave")
-  assert.equal(state.open, "")
-  assert.equal(island([["open", "launcher"], ["type", "fir"], ["leave"]]).open, "launcher")
-  assert.equal(island([["open", "media"], ["leave"]]).open, "")
-  assert.equal(island([["status", "calendar"], ["leave"]]).open, "control")
-  assert.equal(island([["toggle", "clipboard"], ["leave"]]).open, "clipboard")
+test("one thing open at a time, a close meant for another leaves it", () => {
+  const state = island([["toggle", "home"], ["status", "network"], ["toggle", "clipboard"]])
+  assert.equal(state.open, "clipboard")
+  assert.equal(model.next(state, "close", "launcher").open, "clipboard")
+  assert.equal(model.next(state, "toggle", "clipboard").open, "")
 })
-
-test("island: a notification during a search waits, the field keeps what was typed", () => {
-  const state = island([["toggle", "launcher"], ["type", "fir"]])
+test("the clipboard keeps what is typed as its filter", () => {
+  const state = island([["toggle", "home"], ["open", "clipboard"], ["type", "abc"]])
+  assert.deepEqual([state.open, state.query], ["clipboard", "abc"])
+})
+test("what the user opened beats a level or a notification, a password beats all", () => {
+  assert.equal(model.mode({ homeOpen: true, osd: true, notification: true }), "home")
+  assert.equal(model.mode({ controlOpen: true, osd: true }), "control")
+  assert.equal(model.mode({ clipboardOpen: true, notification: true }), "clipboard")
+  assert.equal(model.mode({ homeOpen: true, authenticating: true }), "polkit")
+  assert.equal(model.mode({ osd: true, notification: true }), "osd")
+})
+test("the keyboard: all of it to type, on demand to click, none at rest", () => {
+  for (const mode of ["polkit", "home", "launcher", "clipboard"]) assert.equal(model.keyboard(mode), "exclusive")
+  for (const mode of ["center", "control", "notification"]) assert.equal(model.keyboard(mode), "onDemand")
+  for (const mode of ["idle", "osd", "pads", "activity"]) assert.equal(model.keyboard(mode), "none")
+})
+test("a click elsewhere closes whatever is open, nothing at rest", () => {
+  assert.equal(model.catchesClicks(island([["toggle", "home"]])), true)
+  assert.equal(model.catchesClicks(model.rest), false)
+})
+test("a notification during a search waits, the field keeps what was typed", () => {
+  const state = island([["toggle", "home"], ["type", "fir"]])
   assert.equal(modeOf(state, { notification: true }), "launcher")
   assert.equal(state.query, "fir")
   assert.equal(model.next(state, "open", "clipboard").query, "")
-  assert.equal(island([["toggle", "clipboard"], ["type", "x"]]).open, "clipboard")
 })

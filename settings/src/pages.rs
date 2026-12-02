@@ -985,7 +985,7 @@ pub const PAGES: &[Page] = &[
                 row(
                     "dock.background",
                     "Background",
-                    "A black band behind the icons",
+                    "A band behind the icons",
                     Control::Switch,
                 ),
             ],

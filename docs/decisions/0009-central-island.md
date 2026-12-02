@@ -1,6 +1,6 @@
 # 0009 Bureau : une barre par écran, avec un îlot central qui se transforme
 
-Date : 02/10/2026, révisée le même jour, le 03/10/2026 et le 07/10/2026.
+Date : 02/10/2026, révisée le même jour, le 03/10/2026 et le 07/10/2026. Les trois capsules, leur noir et l'ouverture au survol sont remplacés par l'ADR 0069.
 
 ## Contexte
 

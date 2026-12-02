@@ -86,9 +86,9 @@ ShellRoot {
     onTriggered: {
       const knob = toggle.children.find(child => child.radius !== undefined)
       const color = Settings.theme.color
-      const swapped = Object.assign({}, color, { island_text: color.island_text_dim, island_text_dim: color.island_text })
+      const swapped = Object.assign({}, color, { accent_text: color.island_text, island_text_dim: color.accent_text })
       Settings.all = Object.assign({}, Settings.all, { theme: Object.assign({}, Settings.theme, { color: swapped }) })
-      if (!Qt.colorEqual(knob.color, swapped.island_text)) { console.error("the knob faded to the new theme"); Qt.exit(1); return }
+      if (!Qt.colorEqual(knob.color, swapped.accent_text)) { console.error("the knob faded to the new theme"); Qt.exit(1); return }
       toggle.checked = false
       if (Qt.colorEqual(knob.color, swapped.island_text_dim)) { console.error("the knob no longer fades when switched"); Qt.exit(1); return }
       console.log("theme change passed")

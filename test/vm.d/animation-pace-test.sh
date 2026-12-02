@@ -30,36 +30,35 @@ ShellRoot {
         }) })
       }
 
-      // Starts from the resting field: an OSD may show while the probe comes up.
+      // Starts from the island at rest: an OSD may show while the probe comes up.
       Timer {
         interval: 100
         running: true
         repeat: true
         onTriggered: {
-          const field = bar.contentItem.children.find(child => child.children.some(item => item.fieldItem !== undefined))
-          // The island's shape follows the field at rest; the control card's never does.
-          const island = bar.contentItem.children.find(child => child.tracking === true)
-          if (bar.mode !== "idle" || field.opacity !== 1 || !island) return
+          const island = bar.contentItem.children.find(child => child.destination !== undefined)
+          const rest = island?.current
+          if (bar.mode !== "idle" || rest?.opacity !== 1) return
           stop()
           bar.animate(true)
           bar.centerOpen = true
-          if (field.opacity !== 1) { console.error("the field jumped with animations on"); Qt.exit(1); return }
+          if (rest.opacity !== 1) { console.error("the resting island jumped with animations on"); Qt.exit(1); return }
           bar.centerOpen = false
           bar.animate(false)
           bar.centerOpen = true
-          if (field.opacity !== 1) { console.error("the field vanished with animations off", field.opacity); Qt.exit(1); return }
+          if (rest.opacity !== 1) { console.error("the resting island vanished with animations off", rest.opacity); Qt.exit(1); return }
           if (island.width !== island.destination.width) { console.error("the island resized over time with animations off"); Qt.exit(1); return }
-          faded.field = field
+          faded.rest = rest
           faded.start()
         }
       }
 
       Timer {
         id: faded
-        property var field
+        property var rest
         interval: Settings.theme.animation.fade * Settings.pace + 200
         onTriggered: {
-          if (field.opacity !== 0) { console.error("the field did not fade out with animations off", field.opacity); Qt.exit(1); return }
+          if (rest.opacity !== 0) { console.error("the resting island did not fade out with animations off", rest.opacity); Qt.exit(1); return }
           console.log("animation pace passed"); Qt.quit()
         }
       }

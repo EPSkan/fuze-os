@@ -9,7 +9,7 @@ ClippingRectangle {
 
   required property var tokens
   required property string source
-  property real size: tokens.island.artwork
+  required property real size
 
   implicitWidth: size
   implicitHeight: size

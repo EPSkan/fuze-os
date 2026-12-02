@@ -1,5 +1,5 @@
 #!/bin/bash
-# summary: Film the bar's animations in the dev VM, slowed down at the source, and serve them to watch frame by frame: tools/anim record|serve.
+# summary: Film the island's animations in the dev VM, slowed down at the source, and serve them to watch frame by frame: tools/anim record|serve.
 set -euo pipefail
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../test/vm.d/lib.sh"
@@ -8,7 +8,9 @@ out=$ROOT/build/anim
 # holds that many more frames of each one, and the player plays it back at the real pace.
 pace=${FUZE_ANIM_PACE:-4}
 port=${FUZE_ANIM_PORT:-4730}
-y=29
+# The island's line, and the room it opens into: x,y wxh for wf-recorder.
+y=17
+region() { echo "$(( width / 2 - 520 )),0 1040x720"; }
 
 # Milliseconds of the designed pace, slowed like the animations.
 wait_ms() { sleep "$(bc <<<"scale=3; $1 * $pace / 1000")"; }
@@ -18,71 +20,53 @@ click() { "$ROOT/tools/vm" click "$@"; }
 away() { path "$(( width / 2 )) $(( height / 2 )) 0"; }
 ipc() { vm "fuze-shell ipc call $*" >/dev/null; }
 
-# Places on the bar, from the screen's edges and centre (one screen, at 0,0).
+# Places on the island, from the screen's centre (one screen, at 0,0): the island itself, then in
+# its panel the first round button and the date, and a section's way back.
 place() {
   case $1 in
-    drop1) echo 29 ;;
-    drop2) echo 55 ;;
-    drop3) echo 83 ;;
-    field) echo $(( width / 2 - 87 )) ;;
-    status1) echo $(( width - 225 )) ;;
-    status2) echo $(( width - 199 )) ;;
-    clock) echo $(( width - 82 )) ;;
+    island) echo "$(( width / 2 )) $y" ;;
+    button) echo "$(( width / 2 - 282 )) 83" ;;
+    date) echo "$(( width / 2 + 244 )) 195" ;;
+    back) echo "$(( width / 2 - 156 )) 20" ;;
   esac
 }
-# A stop on the bar for path, the pause after it given in designed-pace milliseconds.
-at() { echo "$(place "$1") $y $(bc <<<"$2 * $pace / 1")"; }
+# A stop on the island for path, the pause after it given in designed-pace milliseconds.
+at() { echo "$(place "$1") $(bc <<<"$2 * $pace / 1")"; }
+# shellcheck disable=SC2046 # a place is two words, x and y
+press() { click $(place "$1"); }
 
-# Scenarios: a short id to name it by, its name, the part of the screen filmed, a title. The name
-# is also the function that plays it.
+# Scenarios: a short id to name it by, its name, a title. The name is also the function that
+# plays it.
 scenarios=(
-  "B1|drops-hover|left|Bureaux : survol d'une goutte, puis sortie"
-  "B2|drops-sweep|left|Bureaux : passage rapide d'une goutte à l'autre"
-  "B3|drops-switch|left|Bureaux : Super+2, puis Super+1"
-  "B4|drops-quick|left|Bureaux : survol interrompu avant la fin"
-  "I1|field-hover|centre|Île : survol du champ, puis sortie"
-  "I2|field-quick|centre|Île : survol du champ interrompu"
-  "I3|launcher|centre|Île : Spotlight, une recherche, puis Échap"
-  "I4|launcher-interrupt|centre|Île : Spotlight rouvert pendant sa fermeture"
-  "I5|notification|centre|Île : une notification arrive, puis s'en va"
-  "I6|notifications-burst|centre|Île : trois notifications coup sur coup"
-  "I7|center|centre|Île : historique des notifications, ouvert puis fermé"
-  "I8|polkit|centre|Île : demande de mot de passe, puis Échap"
-  "I9|osd|centre|Île : volume changé deux fois"
-  "D1|status-hover|right|Droite : les icônes réagissent au survol sans ouvrir de menu"
-  "D2|status-quick|right|Droite : clics rapides interrompant l’ouverture du menu"
-  "D3|status-card|right|Droite : carte d'une bulle, puis de l'autre, puis fermée"
-  "D4|clock|right|Droite : clic sur l'horloge, puis ailleurs"
+  "E1|rest-hover|Encoche : survol, puis sortie"
+  "E2|rest-quick|Encoche : survol interrompu"
+  "E3|desks-switch|Encoche : Super+2, puis Super+1"
+  "E4|panel|Encoche : ouverte d'un clic, fermée d'un clic ailleurs"
+  "E5|launcher|Encoche : une recherche, puis Échap"
+  "E6|launcher-interrupt|Encoche : rouverte pendant sa fermeture"
+  "E7|section|Encoche : une section, le retour, puis fermée"
+  "E8|calendar|Encoche : la date ouvre le calendrier, puis Échap"
+  "E9|notification|Encoche : une notification arrive, puis s'en va"
+  "E10|notifications-burst|Encoche : trois notifications coup sur coup"
+  "E11|center|Encoche : historique des notifications, ouvert puis fermé"
+  "E12|polkit|Encoche : demande de mot de passe, puis Échap"
+  "E13|osd|Encoche : volume changé deux fois"
 )
 
-drops-hover() { path "$(at drop2 1500)"; away; wait_ms 1500; }
-drops-sweep() { path "$(at drop1 120)" "$(at drop2 120)" "$(at drop3 600)" "$(at drop2 120)" "$(at drop1 600)"; away; wait_ms 1500; }
-drops-switch() { key meta_l 2; wait_ms 1500; key meta_l 1; wait_ms 1500; }
-drops-quick() { path "$(at drop2 80)"; away; wait_ms 1500; }
-field-hover() { path "$(at field 1500)"; away; wait_ms 1500; }
-field-quick() { path "$(at field 80)"; away; wait_ms 1500; }
-launcher() { path "$(at field 800)"; key f; key i; wait_ms 1500; key esc; away; wait_ms 1500; }
-launcher-interrupt() { path "$(at field 800)"; key f; wait_ms 1200; key esc; wait_ms 150; ipc launcher toggle; wait_ms 1200; ipc launcher close; away; wait_ms 1500; }
+rest-hover() { path "$(at island 1500)"; away; wait_ms 1500; }
+rest-quick() { path "$(at island 80)"; away; wait_ms 1500; }
+desks-switch() { key meta_l 2; wait_ms 1500; key meta_l 1; wait_ms 1500; }
+panel() { press island; wait_ms 1500; click "$(( width / 2 ))" $(( height - 200 )); away; wait_ms 1500; }
+launcher() { ipc launcher toggle; wait_ms 1200; key f; key i; wait_ms 1500; key esc; wait_ms 1500; }
+launcher-interrupt() { ipc launcher toggle; wait_ms 1200; key esc; wait_ms 150; ipc launcher toggle; wait_ms 1200; ipc launcher close; wait_ms 1500; }
+section() { press island; wait_ms 1200; press button; wait_ms 1500; press back; wait_ms 1500; key esc; away; wait_ms 1500; }
+calendar() { press island; wait_ms 1200; press date; wait_ms 1500; key esc; away; wait_ms 1500; }
 notification() { vm 'notify-send "Fuze" "Une notification de test"'; sleep 8; }
 notifications-burst() { vm 'notify-send "Fuze" "Première"'; wait_ms 300; vm 'notify-send "Fuze" "Deuxième"'; wait_ms 300; vm 'notify-send "Fuze" "Troisième"'; sleep 8; }
 center() { ipc notifications toggle; wait_ms 1500; ipc notifications toggle; wait_ms 1500; }
 polkit() { vm 'hyprctl dispatch "hl.dsp.exec_cmd(\"pkexec true\")" >/dev/null'; wait_ms 2000; key esc; wait_ms 1500; }
 osd() { vm 'fuze sound volume output 0.5'; wait_ms 600; vm 'fuze sound volume output 0.4'; wait_ms 3000; }
-status-hover() { path "$(at status1 800)" "$(at status2 800)" "$(at clock 800)"; away; wait_ms 1500; }
-status-quick() { click "$(place status1)" $y; wait_ms 80; click "$(place status1)" $y; wait_ms 80; click "$(place status2)" $y; wait_ms 1500; click "$(( width / 2 ))" $(( height / 2 )); away; }
-status-card() { click "$(place status1)" $y; wait_ms 1500; click "$(place status2)" $y; wait_ms 1500; click "$(( width / 2 ))" $(( height / 2 )); away; wait_ms 1500; }
-clock() { click "$(place clock)" $y; wait_ms 1500; click "$(( width / 2 ))" $(( height / 2 )); away; wait_ms 1500; }
-
-# What each part of the screen is, in pixels: x,y wxh for wf-recorder.
-region() {
-  case $1 in
-    left) echo "0,0 640x120" ;;
-    centre) echo "$(( width / 2 - 520 )),0 1040x720" ;;
-    right) echo "$(( width - 760 )),0 760x620" ;;
-  esac
-}
-
-# Three workspaces with a window each, so the bar has drops to sweep; closed after.
+# Three workspaces with a window each, so the island has drops to show; closed after.
 setup() {
   local ws
   for ws in 2 3; do
@@ -95,18 +79,18 @@ setup() {
 # The page's list: every video there is, those of an earlier run included, so filming a few again
 # keeps the rest.
 index() {
-  local mode entry id name side title file first=1
+  local mode entry id name title file first=1
   cp "$ROOT/tools/anim.html" "$out/index.html"
   {
     echo "{\"pace\": $pace, \"videos\": ["
     for mode in dark light; do
       for entry in "${scenarios[@]}"; do
-        IFS='|' read -r id name side title <<<"$entry"
+        IFS='|' read -r id name title <<<"$entry"
         file=$mode-$name.mp4
         [[ -f $out/$file ]] || continue
         (( first )) || echo ","
         first=0
-        printf '{"id": "%s", "file": "%s", "mode": "%s", "side": "%s", "title": "%s"}' "$id" "$file" "$mode" "$side" "$title"
+        printf '{"id": "%s", "file": "%s", "mode": "%s", "title": "%s"}' "$id" "$file" "$mode" "$title"
       done
     done
     echo "]}"
@@ -123,7 +107,7 @@ put() {
 }
 
 record() {
-  local only=("$@") mode entry name side
+  local only=("$@") mode entry name
   command -v bc nc >/dev/null || { echo "tools/anim: needs bc and nc" >&2; exit 1; }
   read -r width height < <(vm "hyprctl monitors -j | jq -r '.[0] | \"\(.width / .scale | floor) \(.height / .scale | floor)\"'")
   vm 'command -v wf-recorder >/dev/null || sudo pacman -S --noconfirm --needed wf-recorder >/dev/null'
@@ -152,12 +136,12 @@ record() {
     vm "fuze config set appearance.mode $mode"
     sleep 2
     for entry in "${scenarios[@]}"; do
-      IFS='|' read -r _ name side _ <<<"$entry"
+      IFS='|' read -r _ name _ <<<"$entry"
       (( ${#only[@]} == 0 )) || printf '%s\n' "${only[@]}" | grep -qxF "$name" || continue
       echo "$mode $name" >&2
       away
       sleep 1
-      vm "rm -f /tmp/anim.mp4; (wf-recorder -o \$(hyprctl monitors -j | jq -r '.[0].name') -g '$(region "$side")' -c libx264 -p preset=ultrafast -p crf=14 -f /tmp/anim.mp4 >/tmp/anim.log 2>&1 &)"
+      vm "rm -f /tmp/anim.mp4; (wf-recorder -o \$(hyprctl monitors -j | jq -r '.[0].name') -g '$(region)' -c libx264 -p preset=ultrafast -p crf=14 -f /tmp/anim.mp4 >/tmp/anim.log 2>&1 &)"
       sleep 1
       "$name"
       # shellcheck disable=SC2016 # expands in the guest

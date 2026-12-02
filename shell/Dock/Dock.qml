@@ -295,7 +295,7 @@ PanelWindow {
               NumberAnimation { target: hop; property: "lift"; to: -window.iconSize * window.look.hop; duration: window.settle * 1.5; easing.type: Easing.BezierSpline; easing.bezierCurve: window.tokens.animation.curve.rise.concat([1, 1]) }
               NumberAnimation { target: hop; property: "lift"; to: 0; duration: window.settle * 1.5; easing.type: Easing.BezierSpline; easing.bezierCurve: window.tokens.animation.curve.fall.concat([1, 1]) }
             }
-            // The bar's black, as its capsules; on the dock's own black band, a step lighter.
+            // The island's surface; on the dock's own band, a step lighter.
             color: drawn ? "transparent" : window.config.background ? window.tokens.color.island_highlight : window.tokens.color.island
             opacity: reorder.active && reorder.id === slot.item.id ? 0.5 : 1
             layer.enabled: slot.dim > 0

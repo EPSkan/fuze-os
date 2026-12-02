@@ -18,7 +18,6 @@ ShellRoot {
   // What the island shows on the focused screen, and whether its control panel is open, for
   // scripts and acceptance tests.
   property string focusedMode: "idle"
-  property bool focusedControl: false
 
   // Once per session, not per screen: a key or a low battery is heard once.
   readonly property bool batteryLow: Status.batteryLow(UPowerDeviceState.toString(UPower.displayDevice.state), UPower.displayDevice.percentage)
@@ -52,11 +51,7 @@ ShellRoot {
 
       screen: modelData
       onModeChanged: if (focused) shell.focusedMode = mode
-      onControlOpenChanged: if (focused) shell.focusedControl = controlOpen
-      onFocusedChanged: if (focused) {
-        shell.focusedMode = mode
-        shell.focusedControl = controlOpen
-      }
+      onFocusedChanged: if (focused) shell.focusedMode = mode
     }
   }
 
@@ -107,10 +102,6 @@ ShellRoot {
     function mode(): string {
       return shell.focusedMode
     }
-
-    function control(): bool {
-      return shell.focusedControl
-    }
   }
 
   IpcHandler {
@@ -136,11 +127,11 @@ ShellRoot {
     target: "launcher"
 
     function toggle(): void {
-      shell.send("toggle", "launcher")
+      shell.send("toggle", "home")
     }
 
     function close(): void {
-      shell.send("close", "launcher")
+      shell.send("close")
     }
   }
 }

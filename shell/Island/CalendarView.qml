@@ -7,8 +7,8 @@ import qs.Commons
 import "calendar.js" as Calendar
 import "../Commons/clock.js" as Clock
 
-// The status card's first tab: this month, weeks starting on the locale's first day, today on
-// a light disc.
+// The date's section: this month, weeks starting on the locale's first day, today on a disc of
+// the accent.
 Column {
   id: root
 
@@ -101,13 +101,13 @@ Column {
           height: width
           radius: width / 2
           visible: day.modelData.today
-          color: root.tokens.color.island_text
+          color: root.tokens.color.accent
         }
 
         Label {
           anchors.centerIn: parent
           text: day.modelData.day
-          color: day.modelData.today ? root.tokens.color.island : day.modelData.inMonth ? root.tokens.color.island_text : root.tokens.color.island_text_dim
+          color: day.modelData.today ? root.tokens.color.accent_text : day.modelData.inMonth ? root.tokens.color.island_text : root.tokens.color.island_text_dim
           font.pixelSize: root.tokens.font.px.callout
           font.weight: day.modelData.today ? Font.DemiBold : Font.Normal
           font.features: { "tnum": 1 }

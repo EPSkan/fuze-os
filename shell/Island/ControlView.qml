@@ -9,15 +9,15 @@ import "control.js" as Control
 import "model.js" as Model
 import "status.js" as Status
 
-// The control panel the status capsule opens into, like the Control Centre of macOS: Wi-Fi,
+// The sections the panel's buttons open, like the Control Centre of macOS: Wi-Fi,
 // Bluetooth, sound and brightness, battery, and the session's power actions in their own tab. Everything goes through the `fuze` command, the
 // same the Settings app uses; each section's arrow opens its page there. Escape closes.
 Column {
   id: root
 
   required property var tokens
-  // One section only ("network", "bluetooth", "sound", "battery", "power"), as a tab of the
-  // status card shows; empty for them all but power.
+  // One section only ("network", "bluetooth", "sound", "battery", "power"), as a button of the
+  // panel opens; empty for them all but power.
   property string section: ""
   property bool virtual: false
   // The action whose row asks to be clicked again.
@@ -384,12 +384,12 @@ Column {
       width: line.icon !== "" ? root.tokens.icon.size + root.tokens.island.gap : 0
       height: width
       radius: width / 2
-      color: line.checked ? root.tokens.color.island_text : root.tokens.color.island_highlight
+      color: line.checked ? root.tokens.color.accent : root.tokens.color.island_highlight
 
       Icon {
         anchors.centerIn: parent
         name: line.icon
-        color: line.checked ? root.tokens.color.island : root.tokens.color.island_text_dim
+        color: line.checked ? root.tokens.color.accent_text : root.tokens.color.island_text_dim
         size: root.tokens.icon.size
       }
 
@@ -400,7 +400,7 @@ Column {
         y: corner
         visible: line.badge !== ""
         name: line.badge
-        color: line.checked ? root.tokens.color.island : root.tokens.color.island_text_dim
+        color: line.checked ? root.tokens.color.accent_text : root.tokens.color.island_text_dim
         size: root.tokens.icon.size * root.tokens.icon.badge
       }
     }

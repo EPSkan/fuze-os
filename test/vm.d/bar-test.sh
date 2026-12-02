@@ -1,12 +1,10 @@
 #!/bin/bash
-# The bar: notifications land in the history (do not disturb keeps them off the island), typing
-# on the hovered field opens the launcher, a click on the status capsule opens the control panel
-# and a click elsewhere closes it.
+# The bar: notifications land in the history (do not disturb keeps them off the island), a click
+# on the island opens its panel, typing there searches, and a click elsewhere closes it.
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
 
 mode='fuze-shell ipc call island mode'
-control='fuze-shell ipc call island control'
 count='fuze-shell ipc call notifications count'
 cleanup() { vm 'fuze config reset notifications.timeout; fuze config reset notifications.do_not_disturb' || true; }
 trap cleanup EXIT
@@ -31,19 +29,17 @@ wait_for $(( before + 2 )) "$count" || fail "bar: do not disturb lost the notifi
 vm 'fuze config reset notifications.do_not_disturb'
 
 read -r x y width height < <(vm "hyprctl monitors -j | jq -r '.[] | select(.focused) | \"\(.x) \(.y) \((.width / .scale) | floor) \((.height / .scale) | floor)\"'")
-margin=$(vm 'fuze config get theme.window.gap_outer')
-line=$(( y + margin + $(vm 'fuze config get theme.island.height') / 2 ))
+line=$(( y + $(vm 'fuze config get theme.island.height') / 2 ))
 
-# The pointer on the field gives it the keyboard: typing opens the launcher, no click needed.
-"$ROOT/tools/vm" click $(( x + width / 2 - 60 )) "$line"
-sleep 0.5
+"$ROOT/tools/vm" click $(( x + width / 2 )) "$line"
+wait_for home "$mode" || fail "bar: a click on the island did not open its panel"
 key g
-wait_for launcher "$mode" || fail "bar: typing on the hovered field did not open the launcher"
+wait_for launcher "$mode" || fail "bar: typing in the panel did not search"
 key esc
-wait_for idle "$mode" || fail "bar: Escape did not close the launcher"
+wait_for idle "$mode" || fail "bar: Escape did not close the search"
 
-"$ROOT/tools/vm" click $(( x + width - margin - 20 )) "$line"
-wait_for true "$control" || fail "bar: a click on the status capsule did not open the control panel"
+"$ROOT/tools/vm" click $(( x + width / 2 )) "$line"
+wait_for home "$mode" || fail "bar: the panel did not open a second time"
 "$ROOT/tools/vm" click $(( x + width / 2 )) $(( y + height / 2 ))
-wait_for false "$control" || fail "bar: a click elsewhere did not close the control panel"
-pass "bar: history, do not disturb, launcher and control panel"
+wait_for idle "$mode" || fail "bar: a click elsewhere did not close the panel"
+pass "bar: history, do not disturb, panel and search"

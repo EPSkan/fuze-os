@@ -3,6 +3,7 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../lib.sh"
 probe=$(mktemp -d)
 trap 'rm -rf "$probe"' EXIT
+unset HYPRLAND_INSTANCE_SIGNATURE
 migration_home=$probe
 systemctl() {
   [[ $1 == --user ]] || return 1

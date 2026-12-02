@@ -6,10 +6,9 @@ import Quickshell.Services.UPower
 import qs.Commons
 import "status.js" as Status
 
-// What the status capsule's bubbles show: network, Bluetooth, sound, then the session's power
-// actions, each a glyph and a name for the capsule to read out under the pointer; the battery has
-// a capsule of its own. Bluetooth and battery only when the hardware exists: a bubble that can do
-// nothing would mislead.
+// What the island's panel offers as round buttons: network, Bluetooth, sound, the session's
+// power actions and the battery, each a glyph and a name. Bluetooth and battery only when the
+// hardware exists: a button that can do nothing would mislead.
 Item {
   id: root
 
@@ -29,6 +28,7 @@ Item {
     .concat(adapter ? [{ id: "bluetooth", icon: Status.bluetoothIcon(adapter.enabled, adapter.devices.values), label: I18n.tr("Bluetooth") }] : [])
     .concat([{ id: "sound", icon: Status.volumeIcon(muted, volume), label: I18n.tr("Sound  {level} %", { level: muted ? 0 : Math.round(volume * 100) }) }])
     .concat([{ id: "power", icon: "shutdown", label: I18n.tr("Shut down") }])
+    .concat(battery.isLaptopBattery ? [{ id: "battery", icon: batteryIcon, label: I18n.tr("Battery  {level} %", { level: batteryLevel }) }] : [])
 
   // Pipewire only fills in volume and mute for nodes something is tracking.
   PwObjectTracker {

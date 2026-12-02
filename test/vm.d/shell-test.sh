@@ -27,7 +27,7 @@ errors=$(vm "$type_errors")
 vm 'fuze-shell ipc call launcher close; hyprctl dispatch "hl.dsp.focus({ workspace = 8 })" >/dev/null'
 existing=$(addresses com.mitchellh.ghostty)
 key meta_l ret
-wait_for launcher 'fuze-shell ipc call island mode' || fail "shell: the launcher shortcut did not open it"
+wait_for home 'fuze-shell ipc call island mode' || fail "shell: the launcher shortcut did not open the island"
 key g
 key h
 key ret

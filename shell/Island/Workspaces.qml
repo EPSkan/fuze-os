@@ -7,7 +7,8 @@ import qs.Commons
 import "../Commons/colors.js" as Colors
 import "workspaces.js" as Places
 
-Rectangle {
+// The screen's desks in the resting island: a drop each, the active one long and in the accent.
+Item {
   id: root
 
   required property var tokens
@@ -22,14 +23,12 @@ Rectangle {
   Component.onCompleted: shown = spaces
   // Each slot holds a drop and half a gap on either side, so a slot growing from nothing moves its
   // neighbours by exactly its share.
-  implicitWidth: slots.width + tokens.workspaces.padding * 2 - tokens.island.gap
+  implicitWidth: slots.width - tokens.island.gap
   implicitHeight: tokens.island.height
-  radius: height / 2
-  color: tokens.color.island
 
   Row {
     id: slots
-    x: root.tokens.workspaces.padding - root.tokens.island.gap / 2
+    x: -root.tokens.island.gap / 2
     anchors.verticalCenter: parent.verticalCenter
 
     Repeater {
@@ -79,14 +78,16 @@ Rectangle {
         Rectangle {
           readonly property real stretch: Math.min(1, Math.abs(progress.velocity) / root.tokens.toggle.velocity) * root.tokens.toggle.stretch
           // A change of state fades, a change of theme does not.
-          property real lit: slot.active || area.containsMouse ? 1 : 0
+          property real lit: slot.active ? 1 : 0
+          property real over: area.containsMouse ? 1 : 0
           Behavior on lit { NumberAnimation { duration: root.tokens.animation.fade * Settings.pace } }
+          Behavior on over { NumberAnimation { duration: root.tokens.animation.fade * Settings.pace } }
           anchors.centerIn: parent
           width: slot.drop * (1 + stretch)
           height: root.tokens.workspaces.height / (1 + stretch)
           scale: root.tokens.workspaces.appear_scale + (1 - root.tokens.workspaces.appear_scale) * presence.value
           radius: height / 2
-          color: Colors.mix(root.tokens.color.island_text_dim, root.tokens.color.island_text, lit)
+          color: Colors.mix(Colors.mix(root.tokens.color.island_text_dim, root.tokens.color.island_text, over), root.tokens.color.accent, lit)
         }
 
         MouseArea {

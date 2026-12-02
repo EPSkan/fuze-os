@@ -13,9 +13,8 @@ cleanup() {
 trap cleanup EXIT
 input_start pointer
 vm "fuze displays set '$screen' --mode 1920x1080@60.00 --scale 1"
-control='fuze-shell ipc call island control'
-margin=$(vm 'fuze config get theme.window.gap_outer')
-line=$(( margin + $(vm 'fuze config get theme.island.height') / 2 ))
+mode='fuze-shell ipc call island mode'
+line=$(( $(vm 'fuze config get theme.island.height') / 2 ))
 
 for rotation in 0 90 180 270; do
   vm "fuze displays set '$screen' --rotation $rotation"
@@ -34,22 +33,22 @@ for rotation in 0 90 180 270; do
     wait_for true "hyprctl cursorpos -j | jq '.$axis $comparison 240'" || fail "rotation: $rotation inverted $axis movement"
   done
   # The real relative pointer clicks the shell at its reported position, without a tablet mapping.
-  vm "hyprctl dispatch 'hl.dsp.cursor.move({ x = $(( width - margin - 20 )), y = $line })' >/dev/null"
+  vm "hyprctl dispatch 'hl.dsp.cursor.move({ x = $(( width / 2 )), y = $line })' >/dev/null"
   input_send '1 0'
   input_send click
-  wait_for true "$control" || fail "rotation: $rotation missed the status capsule"
+  wait_for home "$mode" || fail "rotation: $rotation missed the island"
   vm 'hyprctl dispatch "hl.dsp.cursor.move({ x = 240, y = 240 })" >/dev/null'
   input_send '1 0'
   input_send click
-  wait_for false "$control" || fail "rotation: $rotation missed the desktop"
+  wait_for idle "$mode" || fail "rotation: $rotation missed the desktop"
   "$ROOT/tools/vm" move 240 240
   wait_for true 'hyprctl cursorpos -j | jq "(.x - 240 | fabs) < 2 and (.y - 240 | fabs) < 2"' || fail "rotation: $rotation misplaced the tablet pointer"
   "$ROOT/tools/vm" move 240 300
   wait_for true 'hyprctl cursorpos -j | jq "(.y - 300 | fabs) < 2"' || fail "rotation: $rotation inverted the tablet pointer"
-  "$ROOT/tools/vm" click $(( width - margin - 20 )) "$line"
-  wait_for true "$control" || fail "rotation: $rotation misplaced the tablet click"
+  "$ROOT/tools/vm" click $(( width / 2 )) "$line"
+  wait_for home "$mode" || fail "rotation: $rotation misplaced the tablet click"
   "$ROOT/tools/vm" click 240 240
-  wait_for false "$control" || fail "rotation: $rotation misplaced the tablet desktop click"
+  wait_for idle "$mode" || fail "rotation: $rotation misplaced the tablet desktop click"
   "$ROOT/tools/vm" shot "$ROOT/build/rotation-$rotation.png" >/dev/null
 done
 if vm "fuze displays set '$screen' --rotation 6 2>/dev/null"; then

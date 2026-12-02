@@ -32,4 +32,20 @@ function keep(shown, current) {
   return result
 }
 
-if (typeof module !== "undefined") module.exports = { places, keep }
+// A window in its desk's thumbnail: `window` and `monitor` are { x, y, width, height } in the
+// layout's pixels, the thumbnail is `width` wide and shaped as the screen. What sticks out of
+// the screen (a window dragged half off it) is cut.
+function outline(window, monitor, width) {
+  const scale = width / monitor.width
+  const left = Math.max(0, window.x - monitor.x), top = Math.max(0, window.y - monitor.y)
+  const right = Math.min(monitor.width, window.x - monitor.x + window.width)
+  const bottom = Math.min(monitor.height, window.y - monitor.y + window.height)
+  return {
+    x: Math.round(left * scale),
+    y: Math.round(top * scale),
+    width: Math.round(Math.max(0, right - left) * scale),
+    height: Math.round(Math.max(0, bottom - top) * scale),
+  }
+}
+
+if (typeof module !== "undefined") module.exports = { places, keep, outline }

@@ -56,6 +56,7 @@ Column {
     width: parent.width
     visible: Notifications.history.length === 0
     horizontalAlignment: Text.AlignHCenter
+    wrapMode: Text.WordWrap
     topPadding: root.tokens.island.gap
     bottomPadding: root.tokens.island.gap
     text: Notifications.doNotDisturb ? I18n.tr("Do not disturb") : I18n.tr("No notifications")

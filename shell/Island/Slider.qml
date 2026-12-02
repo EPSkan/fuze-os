@@ -34,7 +34,7 @@ Item {
       visible: root.value > 0
       height: parent.height
       radius: parent.radius
-      color: root.tokens.color.island_text
+      color: root.tokens.color.accent
     }
   }
 

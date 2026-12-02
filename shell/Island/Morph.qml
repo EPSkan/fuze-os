@@ -4,18 +4,15 @@ import QtQuick
 import qs.Commons
 import "../Commons/shape.js" as Shape
 
-// One black shape that turns into whatever it holds. Given new content, it resizes along the
-// theme's curve while the old content fades out and the new one fades in over it: no state ever
-// jumps. Two loaders take turns so both contents exist during the crossfade.
+// The one shape of the island, hung from the screen's top edge: it turns into whatever it holds.
+// Given new content, it resizes along the theme's curve while the old content fades out and the
+// new one fades in over it: no state ever jumps. Two loaders take turns so both contents exist
+// during the crossfade.
 Rectangle {
   id: root
 
   required property var tokens
   property Component content
-  // Whether the content may hold the keyboard: two morphs in one window must not both claim it.
-  property bool takesFocus: true
-  // The content alone, under the shape's own fade: a card draining away hides its content first.
-  property real contentOpacity: 1
   property Slot current: first
   readonly property Item item: current.item as Item
   readonly property real padding: tokens.island.padding
@@ -30,45 +27,34 @@ Rectangle {
   // Qt's bezier splines end on an explicit (1, 1).
   readonly property var fadeCurve: tokens.animation.curve.fade.concat([1, 1])
 
-  // Following another shape frame by frame (the search field, drawn as this one), instead of
-  // its own content. Let go, it resizes from that shape's size to its content's.
-  property bool tracking: false
-  property size track: Qt.size(0, 0)
-  // How fast the followed shape resizes: let go, the shape keeps that speed.
-  property size trackSpeed: Qt.size(0, 0)
-  readonly property real widthSpeed: shapeWidth.velocity
-  readonly property real heightSpeed: shapeHeight.velocity
-
-  // Its size follows its content on the morph spring, as the search field does: it starts slowly,
-  // so a change of state never reads as a jump.
+  // Its size follows its content on the morph spring: it starts slowly, so a change of state
+  // never reads as a jump.
   SpringValue {
     id: shapeWidth
-    to: root.tracking ? root.track.width : root.destination.width
+    to: root.destination.width
     spring: root.tokens.animation.spring.morph
     pace: Settings.motion
   }
 
   SpringValue {
     id: shapeHeight
-    to: root.tracking ? root.track.height : root.destination.height
+    to: root.destination.height
     spring: root.tokens.animation.spring.morph
     pace: Settings.motion
   }
 
-  width: tracking ? track.width : shapeWidth.value
-  height: tracking ? track.height : shapeHeight.value
-
-  // While it follows, the springs stand where the followed shape is, to start from there.
-  onTrackChanged: {
-    if (tracking) {
-      shapeWidth.jump(track.width, trackSpeed.width)
-      shapeHeight.jump(track.height, trackSpeed.height)
-    }
-  }
+  width: shapeWidth.value
+  height: shapeHeight.value
 
   property real lineHeight: tokens.island.height
   radius: Shape.radius(height, lineHeight, tokens.radius.large)
+  // Square where it meets the screen's edge. The hairline parts it from a light window; the bar
+  // hides its top stroke above the screen.
+  topLeftRadius: 0
+  topRightRadius: 0
   color: tokens.color.island
+  border.width: tokens.island.edge
+  border.color: tokens.color.island_edge
 
   // A new key with the same content shows it anew, as another content would: one notification
   // giving way to the next.
@@ -111,7 +97,6 @@ Rectangle {
     anchors.fill: parent
     anchors.margins: root.radius * (1 - Math.SQRT1_2)
     clip: true
-    opacity: root.contentOpacity
 
     Slot {
       id: first
@@ -150,13 +135,15 @@ Rectangle {
     // fractions of a pixel, and rounding twice (the shape, then the content in it) makes the text
     // jump a pixel and back as it resizes. Text stays sharp, and still while the centre stays.
     x: Math.round(root.x + parent.x + (parent.width - width) / 2) - root.x - parent.x
-    y: Math.round(root.y + parent.y + (parent.height - height) / 2) - root.y - parent.y
+    // Taller than the shape while it still grows, the content keeps to its top: a field at the
+    // head of a panel stays where it is as the panel opens under it.
+    y: Math.round(root.y + parent.y + Math.max(0, (parent.height - height) / 2)) - root.y - parent.y
     // The content's own size, set rather than left to the loader: a slot used again would hold
     // a new content to the size of the one before, cutting its words short.
     width: item?.implicitWidth ?? 0
     height: item?.implicitHeight ?? 0
     // Keyboard focus has to flow through the loader to reach a search or password field.
-    focus: shown && root.takesFocus
+    focus: shown
     opacity: 0
     scale: Settings.motion > 0 ? 0.94 + 0.06 * opacity : 1
     // The incoming slot is visible from the start: an invisible item cannot take the keyboard.

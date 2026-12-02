@@ -1,4 +1,4 @@
-// The month grid of the status card's calendar, kept free of QML so Node can test it
+// The month grid of the island's calendar, kept free of QML so Node can test it
 // (test/unit.d/shell).
 
 // Six weeks of `month` (0 to 11) of `year`, starting on `firstDay` (0 Sunday … 6 Saturday, as

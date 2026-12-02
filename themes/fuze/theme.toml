@@ -3,7 +3,7 @@
 
 # Neutral surfaces; accents and window controls use their chosen colors. Every preset
 # passes the same contrast rules in both modes (`fuze theme check`).
-# The island stays black in both modes.
+# The island takes the mode's window surface, its active parts the chosen accent (ADR 0069).
 
 [launcher]
 width = 640
@@ -55,10 +55,16 @@ background = "#000000"
 surface = "#1a1a1a"
 text = "#dcdcdc"
 text_dim = "#a8a8a8"
-island = "#000000"
-island_text = "#f2f2f2"
+island = "#1a1a1a"
+island_text = "#dcdcdc"
 island_text_dim = "#a8a8a8"
 island_highlight = "#333333"
+# A tile in the open island (the player, a desk), and the hairline that parts the island from
+# what is behind it: no blurred shadow, which VirGL pays for.
+island_card = "#262626"
+island_edge = "#333333"
+# Behind an idle screen about to turn off.
+blackout = "#000000"
 border_active = "#ffffff"
 border_inactive = "#333333"
 shadow = "#000000aa"
@@ -117,10 +123,14 @@ background = "#f2f2f2"
 surface = "#ececec"
 text = "#2a2a2a"
 text_dim = "#5a5a5a"
-island = "#000000"
-island_text = "#f2f2f2"
-island_text_dim = "#a8a8a8"
-island_highlight = "#333333"
+island = "#ececec"
+island_text = "#2a2a2a"
+# Darker than text_dim: selected text is the island's color on this one, and must hold 7.
+island_text_dim = "#4a4a4a"
+island_highlight = "#d9d9d9"
+island_card = "#ffffff"
+island_edge = "#d4d4d4"
+blackout = "#000000"
 border_active = "#000000"
 border_inactive = "#d4d4d4"
 shadow = "#000000aa"
@@ -227,9 +237,6 @@ morph = 450
 hide = 250
 # Crossfade of the island content between two states.
 fade = 160
-# How long the pointer may be away from what it opened (launcher, history, track, control
-# panel) before it closes, in milliseconds.
-leave_delay = 400
 # Hover in lists and menus: one fill travels to the item under the pointer (curve.hover), in
 # hover_move; it fades in where it first appears, in hover_fade.
 hover_move = 200
@@ -255,8 +262,6 @@ quick = 200
 # A control held down shrinks to press_scale and comes back on release, both in press on curve.out.
 press = 160
 press_scale = 0.97
-# The island's round buttons come out one after the other, this much apart.
-bubble_stagger = 50
 # The history's cards that "Show all" reveals arrive one after the other, this much apart.
 card_stagger = 40
 # Dock names fading and rising, the dot of the app in front stretching; an app being opened hops
@@ -303,12 +308,8 @@ strong = [0.05, 0.9, 0.1, 1.05]
 # Springs, as Motion gives them: the time they take to settle, in milliseconds, and how much they
 # bounce (0 for none). They keep their speed when a new target interrupts them.
 [animation.spring]
-# The island and the launcher's field changing shape: Motion's layout spring.
+# The island changing shape: Motion's layout spring.
 morph = { duration = 500, bounce = 0.2 }
-# The control card's edge.
-card = { duration = 450, bounce = 0.2 }
-# The island's round buttons coming out of the field.
-bubble = { duration = 800, bounce = 0.2 }
 # Hyprland's windows opening and moving: its own default spring.
 window = { duration = 590, bounce = 0.215 }
 # Toggles and the workspace dots.
@@ -374,10 +375,13 @@ line_height = 0.08
 logo_rows = 6
 
 [island]
-# One height for the island and the capsules beside it (workspace drops, status): the bar reads
-# as one line.
+# The island at rest, and one line of whatever it says.
 height = 34
-# Extra pointer reach around the bar shapes; their visible size stays unchanged.
+# The hairline around the island, in island_edge.
+edge = 1
+# The curve joining the screen's top edge to each flank of the island.
+ear = 12
+# Extra pointer reach around the island; its visible size stays unchanged.
 hover_margin = 6
 padding = 14
 gap = 10
@@ -387,15 +391,15 @@ notification_width = 380
 # Widest an island state that keeps to one line (a notification, a password, a track) may grow:
 # past it, its words are cut short rather than the island growing taller.
 line_width = 460
-# Width of the resting search field and its shortcut buttons together (Spotlight's row).
+# Width of a level (volume, brightness) and of an activity's line.
 search_width = 408
+# Width of the open island: the search field and the tiles under it.
+home_width = 620
 # How long a level change (volume, brightness) stays shown, in milliseconds.
 osd_hold = 1500
-# Album art in the island, at rest beside the search field.
-artwork = 22
 # Album art on the player card: its main picture, as tall as the title, the artist and the controls.
 media_artwork = 64
-# Control panel opened from the status capsule.
+# A status section (network, sound, the calendar) opened from the island's panel.
 panel_width = 340
 # The notification history scrolls past this share of the screen height: kept short so the
 # bar's surface (reach) stays well under the whole screen.
@@ -415,7 +419,8 @@ grow = 1.25
 track = 0.15
 
 [workspaces]
-padding = 8
+# A desk's thumbnail in the island's panel, at its widest.
+thumb_width = 96
 width = 8
 active_width = 20
 height = 8
