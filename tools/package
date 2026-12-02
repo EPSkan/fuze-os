@@ -11,6 +11,9 @@ out=$repo/build/repo
 mkdir -p "$out" "$repo/build/sources"
 "$repo/tools/machine" env FUZE_GOOGLE_OAUTH_CREDENTIALS="${FUZE_GOOGLE_OAUTH_CREDENTIALS:-}" bash -c "
   set -euo pipefail
+  # makepkg's zstd runs at its default level, which leaves Brave a fifth larger: 19 is the
+  # highest the environment sets.
+  export ZSTD_CLEVEL=19
   build_id=\$(printf '%s' '$repo' | sha256sum | cut -d ' ' -f 1)
   build_dir=/var/tmp/fuze-makepkg-\$build_id
   # --cleanbuild rebuilds from scratch: a build directory caches nothing. One left behind by a

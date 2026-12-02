@@ -15,8 +15,6 @@ updates=$(gh repo view --json url --jq .url)/releases/download/$tag
 mirror='https://geo.mirror.pkgbuild.com/$repo/os/$arch'
 # shellcheck disable=SC2016
 [[ $arch == aarch64 ]] && mirror='http://mirror.archlinuxarm.org/$arch/$repo'
-# A release file holds at most 2 GiB.
-part=2000MiB
 # In build/: the build machine, a container on some hosts, sees the checkout only.
 work=$(mktemp -d "$repo/build/release.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -25,12 +23,11 @@ trap 'rm -rf "$work"' EXIT
 sign() {
   "$repo/tools/package" >/dev/null
   mkdir -p "$1"
-  local package name
-  for package in "$repo"/build/repo/*.pkg.tar.*; do
-    [[ $package == *.sig ]] && continue
+  local name
+  # The index names the newest build of each package: older ones stay behind.
+  index_files "$repo/build/repo/fuze.db" | while read -r name; do
     # GitHub renames a file with a colon (an epoch): the index must name what it serves.
-    name=$(basename "$package")
-    cp "$package" "$1/${name//:/.}"
+    cp "$repo/build/repo/$name" "$1/${name//:/.}"
     gpg --local-user "$signer" --detach-sign "$1/${name//:/.}"
   done
   repo-add -q -s -k "$signer" "$1/fuze.db.tar.gz" "$1"/*.pkg.tar.zst
@@ -65,8 +62,7 @@ case ${1:-} in
     sign "$work/repo"
     resolve "$work/repo" --print
     cd "$work/repo"
-    # The index lists the newest build of each package: older ones stay behind.
-    mapfile -t packages < <(bsdtar -xOf fuze.db.tar.gz --include '*/desc' | awk '/^%FILENAME%$/ { getline; print }')
+    mapfile -t packages < <(index_files fuze.db)
     gh release view "$tag" >/dev/null 2>&1 ||
       gh release create "$tag" --latest=false --title "Paquets $arch" \
         --notes "Le dépôt pacman de Fuze OS pour $arch, que lit fuze update. Chaque paquet est signé."
@@ -101,25 +97,25 @@ case ${1:-} in
     cd "$work"
     name=fuze-$version-x86_64.iso
     ln -s "$image" "$name"
+    # A release file holds less than 2 GiB, and the image is one file.
+    (( $(stat -Lc %s "$name") < 2 * 1024 ** 3 )) || { echo "tools/release: $name does not fit in a release file (2 GiB)" >&2; exit 1; }
     sha256sum "$name" >SHA256SUMS
     gpg --local-user "$signer" --detach-sign "$name"
-    split -b "$part" -d -a 1 "$name" "$name.part"
     gh release view "v$version" >/dev/null 2>&1 ||
       gh release create "v$version" --title "Fuze OS $version" --notes-file - <<NOTES
 Image d'installation pour PC x86_64 en UEFI, Secure Boot désactivé. Elle installe sans connexion ; les mises à jour arrivent ensuite par \`fuze update\`.
 
-GitHub limite un fichier à 2 Gio : l'image est coupée en morceaux. Pour la reconstituer et la vérifier :
+Pour la vérifier :
 
 \`\`\`sh
-cat $name.part* >$name
 sha256sum -c SHA256SUMS
 gpg --verify $name.sig $name
 \`\`\`
 
 La clé publique qui signe l'image et les paquets est \`packaging/fuze.asc\` dans le dépôt.
 NOTES
-    gh release upload "v$version" --clobber "$name".part* "$name.sig" SHA256SUMS
-    prune "v$version" "$name".part* "$name.sig" SHA256SUMS
+    gh release upload "v$version" --clobber "$name" "$name.sig" SHA256SUMS
+    prune "v$version" "$name" "$name.sig" SHA256SUMS
     ;;
   *)
     echo "usage: tools/release repo | tools/release iso <version>" >&2

@@ -1,0 +1,25 @@
+#!/bin/bash
+# What the live system carries for nothing once it is built (fuze-trim.hook): it installs offline,
+# on the console the firmware set up, and every megabyte counts against the 2 GiB of a release file.
+set -euo pipefail
+
+cd /usr
+# Dependencies of the live system's packages that nothing in it runs or loads: the linker, the
+# runtimes of other compilers, sqlite's programs.
+pacman -Qlq binutils libasan libgfortran libhwasan liblsan libobjc libquadmath libtsan libubsan | grep -v '/$' | xargs rm
+pacman -Qlq sqlite | grep '^/usr/bin/.' | xargs rm
+# The hardware database is compiled (udev/hwdb.bin): its sources go.
+rm -r share/{man,doc,info,gir-1.0,hwdata} include lib/*.a lib/udev/hwdb.d
+# The installer speaks through its own catalog and three of the system's: the names of languages,
+# countries and keyboards.
+find share/locale -type f ! -name locale.alias ! -name iso_639-3.mo ! -name iso_3166-1.mo ! -name xkeyboard-config.mo -delete
+# The locale is generated: of its sources, the installer reads the list of locales.
+find share/i18n -type f ! -name SUPPORTED -delete
+for modules in lib/modules/*; do
+  # The kernel boots from /boot.
+  rm "$modules/vmlinuz"
+  # No graphics driver: without its firmware, one would blank the console. Nor what an installation
+  # never touches: sound, network, cameras, sensors, touchscreens, USB serial ports.
+  rm -r "$modules"/kernel/{kernel,sound,net,drivers/{gpu,media,net,bluetooth,infiniband,iio,hwmon,staging,input/touchscreen,usb/{gadget,serial}}}
+  depmod "${modules##*/}"
+done

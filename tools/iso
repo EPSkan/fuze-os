@@ -29,11 +29,19 @@ read_list "$repo/packaging/packages.installer" >> "$profile/packages.x86_64"
 # version, which pacman would take and reject.
 printf '[options]\nArchitecture = x86_64\nSigLevel = Required DatabaseOptional\nCacheDir = %s\n[fuze]\nServer = file://%s\n' \
   "$packages" "$packages" > "$profile/pacman.conf"
+# The installer is the fuze command and its data: installed as a package, it brings the desktop.
+bsdtar -xf "$packages/$(index_files "$packages/fuze.db" 'fuze-[0-9]*')" -C "$profile/airootfs" --exclude usr/share/fuze/wallpapers \
+  usr/bin/fuze usr/bin/fuze-hw-secure-boot usr/bin/fuze-hw-uefi usr/share/fuze
 mkdir -p "$profile/airootfs/srv/fuze-os"
 # What is committed, as a machine installed from the key gets it.
 git -C "$repo" archive HEAD | tar -x -C "$profile/airootfs/srv/fuze-os"
 cp -a "$packages" "$profile/airootfs/srv/repo"
+# pacman installs from the package index alone.
+rm -f "$profile/airootfs/srv/repo"/fuze.files*
 install -m644 "$key" "$profile/airootfs/srv/repo.asc"
 echo "$update" > "$profile/airootfs/srv/update-repo"
 mkdir -p "$repo/build/iso"
-mkarchiso -v -w "$work/build" -o "$repo/build/iso" "$profile"
+# pacman carries on after a hook that failed, and so does mkarchiso: the image would be whole in
+# name only (no locale, an initramfs short of modules, a live system left untrimmed).
+LC_ALL=C mkarchiso -v -w "$work/build" -o "$repo/build/iso" "$profile" 2>&1 | tee "$work/log"
+! grep -q 'command failed to execute correctly' "$work/log" || { echo "tools/iso: a package hook failed" >&2; exit 1; }

@@ -13,9 +13,12 @@ bootmodes=('uefi.systemd-boot')
 arch="x86_64"
 pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
-airootfs_image_tool_options=('-comp' 'zstd')
+airootfs_image_tool_options=('-comp' 'xz' '-Xbcj' 'x86' '-b' '1M' '-Xdict-size' '1M')
 file_permissions=(
   ["/root"]="0:0:750"
+  ["/usr/bin/fuze"]="0:0:755"
+  ["/usr/bin/fuze-hw-secure-boot"]="0:0:755"
+  ["/usr/bin/fuze-hw-uefi"]="0:0:755"
   ["/usr/local/bin/fuze-iso-install"]="0:0:755"
   ["/usr/local/bin/fuze-iso-keys"]="0:0:755"
 )

@@ -1,0 +1,10 @@
+# Runs after the hooks that build the initramfs and generate the locale: both read what it removes.
+[Trigger]
+Type = Package
+Operation = Install
+Target = linux
+
+[Action]
+Description = Trimming the live system
+When = PostTransaction
+Exec = /usr/bin/bash /usr/local/bin/fuze-iso-trim
