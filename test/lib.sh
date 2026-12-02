@@ -42,7 +42,7 @@ fail() {
 repo_files() {
   local file
   while IFS= read -r file; do
-    [[ ! -f $ROOT/$file ]] || echo "$file"
+    [[ ! -e $ROOT/$file && ! -L $ROOT/$file ]] || echo "$file"
   done < <(git -C "$ROOT" ls-files --cached --others --exclude-standard "$@" | sort -u)
 }
 
