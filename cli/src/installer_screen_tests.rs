@@ -293,3 +293,27 @@ fn button_labels_have_equal_horizontal_and_vertical_margins() {
         assert_eq!(top - area.y, area.bottom() - bottom - 1, "{label}");
     }
 }
+
+#[test]
+fn logo_cells_follow_the_brand_outline() {
+    let theme = theme();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(17, 7)).unwrap();
+    terminal
+        .draw(|frame| {
+            Logo::new(&theme)
+                .unwrap()
+                .render(frame, &theme, frame.area())
+        })
+        .unwrap();
+    let buffer = terminal.backend().buffer();
+    for (x, y, symbol) in [
+        (5, 1, "█"),
+        (15, 1, "▀"),
+        (1, 5, "█"),
+        (2, 6, "▀"),
+        (8, 5, " "),
+        (16, 6, " "),
+    ] {
+        assert_eq!(buffer[(x, y)].symbol(), symbol, "({x}, {y})");
+    }
+}
