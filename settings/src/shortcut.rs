@@ -12,53 +12,26 @@ use crate::controls::CONFIRMED;
 use crate::i18n::tr;
 use crate::pages::{Control, PAGES, Row};
 
-/// Letters and digits by physical key, as keys.lua reads them: XKB keycodes of the US places.
-const CODES: &[(u32, &str)] = &[
-    (10, "1"),
-    (11, "2"),
-    (12, "3"),
-    (13, "4"),
-    (14, "5"),
-    (15, "6"),
-    (16, "7"),
-    (17, "8"),
-    (18, "9"),
-    (19, "0"),
-    (24, "Q"),
-    (25, "W"),
-    (26, "E"),
-    (27, "R"),
-    (28, "T"),
-    (29, "Y"),
-    (30, "U"),
-    (31, "I"),
-    (32, "O"),
-    (33, "P"),
-    (38, "A"),
-    (39, "S"),
-    (40, "D"),
-    (41, "F"),
-    (42, "G"),
-    (43, "H"),
-    (44, "J"),
-    (45, "K"),
-    (46, "L"),
-    (52, "Z"),
-    (53, "X"),
-    (54, "C"),
-    (55, "V"),
-    (56, "B"),
-    (57, "N"),
-    (58, "M"),
+/// Letters and digits by physical key, as keys.lua reads them: each US row of keys, from the XKB
+/// keycode of its first key.
+const ROWS: [(u32, &str); 4] = [
+    (10, "1234567890"),
+    (24, "QWERTYUIOP"),
+    (38, "ASDFGHJKL"),
+    (52, "ZXCVBNM"),
 ];
+
+fn codes() -> impl Iterator<Item = (u32, char)> {
+    ROWS.iter()
+        .flat_map(|(first, keys)| (*first..).zip(keys.chars()))
+}
 
 /// The settings form of a key press, "SUPER + SHIFT + W"; `None` for a modifier alone or a key
 /// without any modifier (it would fire while typing).
 pub fn combo(keycode: u32, keyval: gdk::Key, modifiers: gdk::ModifierType) -> Option<String> {
-    let key = CODES
-        .iter()
+    let key = codes()
         .find(|(code, _)| *code == keycode)
-        .map(|(_, name)| (*name).to_owned())
+        .map(|(_, name)| name.to_string())
         .or_else(|| {
             let name = keyval.name()?.to_string();
             let modifier_only = [
@@ -119,12 +92,10 @@ fn accelerator(text: &str) -> String {
 /// The key at a letter's US place, as this keyboard prints it. Digits stay digits: their keys
 /// carry them on every layout, under the symbols an AZERTY one types first.
 fn printed(key: &str) -> String {
-    let place = CODES
-        .iter()
-        .find(|(_, name)| name.eq_ignore_ascii_case(key));
+    let place = codes().find(|(_, name)| name.to_string().eq_ignore_ascii_case(key));
     let local = place
         .filter(|_| !key.chars().all(|c| c.is_ascii_digit()))
-        .and_then(|(code, _)| gdk::Display::default()?.map_keycode(*code))
+        .and_then(|(code, _)| gdk::Display::default()?.map_keycode(code))
         .and_then(|keys| {
             keys.into_iter()
                 .find(|(key, _)| key.group() == 0 && key.level() == 0)
@@ -309,6 +280,24 @@ mod tests {
         assert_eq!(
             combo(107, gdk::Key::Print, gdk::ModifierType::empty()).as_deref(),
             Some("Print")
+        );
+    }
+
+    #[test]
+    fn letters_and_digits_keep_their_us_keycodes() {
+        let named: Vec<String> = (0..256)
+            .filter_map(|code| {
+                // A modifier keyval names nothing, so only the table answers.
+                let text = combo(code, gdk::Key::Shift_L, gdk::ModifierType::SUPER_MASK)?;
+                Some(format!("{code}{}", text.strip_prefix("SUPER + ")?))
+            })
+            .collect();
+        assert_eq!(
+            named.join(" "),
+            "101 112 123 134 145 156 167 178 189 190 \
+             24Q 25W 26E 27R 28T 29Y 30U 31I 32O 33P \
+             38A 39S 40D 41F 42G 43H 44J 45K 46L \
+             52Z 53X 54C 55V 56B 57N 58M"
         );
     }
 }
