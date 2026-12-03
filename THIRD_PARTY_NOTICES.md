@@ -36,7 +36,7 @@ Le paquet `fuze-app-icons` porte aussi deux dessins composés de ces marques, `b
 
 ## Photos de Fuze
 
-`fuze.png` de `rootfs/usr/share/fuze/wallpapers/3-le-pc/` et `4-le-colis/`, et les photos de `rootfs/usr/share/fuze/avatars/` sont des images des vidéos de Fuze III (chaîne YouTube @FuzeIII) et de captures de ses vidéos partagées sur r/FuzeLeVrai, recadrées ou détourées. Les étiquettes « LE PC » et « LE COLIS » sont dessinées avec les contours de Montserrat Black Italic (OFL 1.1, The Montserrat Project Authors). Ces photos sont l'image de Fuze III : elles ne sont pas sous la licence du code.
+`fuze.png` de `rootfs/usr/share/fuze/wallpapers/3-le-pc/` et `4-le-colis/`, les photos de `rootfs/usr/share/fuze/avatars/` et les têtes de `rootfs/usr/share/fuze/heads/` sont des images des vidéos de Fuze III (chaîne YouTube @FuzeIII, et « Moi c'est Doug » pour Doug, son chien) et de captures de ses vidéos partagées sur r/FuzeLeVrai, recadrées ou détourées. Les étiquettes « LE PC » et « LE COLIS » sont dessinées avec les contours de Montserrat Black Italic (OFL 1.1, The Montserrat Project Authors). Ces photos sont l'image de Fuze III : elles ne sont pas sous la licence du code.
 
 ## Adwaita icons
 

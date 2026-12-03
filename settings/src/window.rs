@@ -10,7 +10,10 @@ use adw::prelude::*;
 
 use crate::glyph;
 use crate::i18n::tr;
-use crate::{Context, pages};
+use crate::{Context, heads, pages};
+
+/// The pages a head of Fuze or Doug drifts over: two, so it stays a joke.
+const HEADS_OVER: [&str; 2] = ["general", "sound"];
 
 /// What a sidebar entry opens.
 #[derive(Clone, Copy)]
@@ -435,7 +438,12 @@ pub fn show(id: &str) {
 fn navigation_page(entry: &'static Entry, context: &Rc<Context>) -> adw::NavigationPage {
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::new());
-    view.set_content(Some(&refreshed(entry, context)));
+    let page = refreshed(entry, context);
+    if HEADS_OVER.contains(&entry.id) {
+        view.set_content(Some(&heads::over(&page, &context.value("theme"))));
+    } else {
+        view.set_content(Some(&page));
+    }
     adw::NavigationPage::builder()
         .child(&view)
         .title(tr(entry.title()))
