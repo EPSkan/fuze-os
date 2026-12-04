@@ -8,6 +8,7 @@ mod display_arrangement;
 mod displays;
 mod dock;
 mod fonts;
+mod heads;
 mod keyboard;
 mod live;
 mod network;

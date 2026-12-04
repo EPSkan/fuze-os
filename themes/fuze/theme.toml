@@ -518,6 +518,11 @@ red_edge = "#9a0d03"
 paper = "#ffffff"
 # The logo's height above Settings > About, in pixels.
 about_logo = 40
+# The head that drifts over Settings > General and Sound: its longer side, in pixels, and its
+# pace, in pixels a second, slow enough to read the rows beneath it. The heads ship 260 pixels
+# on their longer side.
+head_size = 220
+head_speed = 140
 
 [brand.app_icon]
 canvas = 1024
