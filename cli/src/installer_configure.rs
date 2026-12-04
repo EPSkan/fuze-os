@@ -201,5 +201,11 @@ pub fn arch_repositories(target: &Path) -> Result {
         "etc/pacman.d/mirrorlist",
         "Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n",
         0o644,
-    )
+    )?;
+    // The offline index and its signature are newer than the update repository's: the first sync
+    // would fetch one of the pair and not the other, and pacman refuses the database.
+    for index in ["fuze.db", "fuze.db.sig"] {
+        fs::remove_file(target.join("var/lib/pacman/sync").join(index))?;
+    }
+    Ok(())
 }

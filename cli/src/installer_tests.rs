@@ -185,7 +185,12 @@ fn an_installed_system_updates_from_fuze_then_from_arch() {
         "[fuze]\nServer = https://updates.example.test\n",
     )
     .unwrap();
+    let sync = root.path().join("var/lib/pacman/sync");
+    fs::create_dir_all(&sync).unwrap();
+    fs::write(sync.join("fuze.db"), "offline index").unwrap();
+    fs::write(sync.join("fuze.db.sig"), "offline signature").unwrap();
     super::execute::configure::arch_repositories(root.path()).unwrap();
+    assert_eq!(fs::read_dir(&sync).unwrap().count(), 0);
     let config = root.path().join("check.conf");
     fs::write(
         &config,
