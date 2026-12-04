@@ -7,6 +7,11 @@ use adw::prelude::*;
 use gtk::{gdk, glib};
 use serde_json::Value as Json;
 
+/// GDK frame times count microseconds.
+const MICROSECONDS: f64 = 1_000_000.0;
+/// The most seconds one frame moves the head: after a stall it resumes, it does not jump.
+const LONGEST_FRAME: f64 = 0.032;
+
 /// `content` under a head as large as `brand.head_size`, drifting at `brand.head_speed`. It holds
 /// still when the system turns animations off.
 pub fn over(content: &impl IsA<gtk::Widget>, theme: &Json) -> gtk::Overlay {
@@ -43,13 +48,7 @@ pub fn over(content: &impl IsA<gtk::Widget>, theme: &Json) -> gtk::Overlay {
     if !animated {
         return overlay;
     }
-    let turn = || {
-        if glib::random_int_range(0, 2) == 0 {
-            1.0
-        } else {
-            -1.0
-        }
-    };
+    let turn = || [1.0, -1.0][glib::random_int_range(0, 2) as usize];
     // Where the head is, where it goes, and the frame it was drawn at.
     let drift = Cell::new((0.0, 0.0, turn(), turn(), 0_i64));
     overlay.add_tick_callback(move |overlay, clock| {
@@ -65,7 +64,7 @@ pub fn over(content: &impl IsA<gtk::Widget>, theme: &Json) -> gtk::Overlay {
             y = glib::random_double_range(0.0, 1.0) * height;
             0.0
         } else {
-            speed * ((time - last) as f64 / 1_000_000.0).min(0.032)
+            speed * ((time - last) as f64 / MICROSECONDS).min(LONGEST_FRAME)
         };
         let (x, across, side) = bounce(x, across, step, width);
         let (y, down, floor) = bounce(y, down, step, height);
