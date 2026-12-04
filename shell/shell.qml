@@ -84,32 +84,19 @@ ShellRoot {
   LazyLoader {
     active: (Settings.ready && I18n.ready)
 
-    Lock {
-      tokens: Settings.theme
-    }
-  }
-
-  LazyLoader {
-    active: (Settings.ready && I18n.ready)
-
-    Welcome {
-      tokens: Settings.theme
-    }
-  }
-
-  LazyLoader {
-    active: (Settings.ready && I18n.ready)
-
-    Admin {
-      tokens: Settings.theme
-    }
-  }
-
-  LazyLoader {
-    active: (Settings.ready && I18n.ready)
-
-    Xray {
-      tokens: Settings.theme
+    Scope {
+      Lock {
+        tokens: Settings.theme
+      }
+      Welcome {
+        tokens: Settings.theme
+      }
+      Admin {
+        tokens: Settings.theme
+      }
+      Xray {
+        tokens: Settings.theme
+      }
     }
   }
 
