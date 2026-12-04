@@ -185,10 +185,6 @@ test("the keyboard: all of it to type, on demand to click, none at rest", () => 
   for (const mode of ["center", "control", "notification"]) assert.equal(model.keyboard(mode), "onDemand")
   for (const mode of ["idle", "osd", "pads", "activity"]) assert.equal(model.keyboard(mode), "none")
 })
-test("a click elsewhere closes whatever is open, nothing at rest", () => {
-  assert.equal(model.catchesClicks(island([["toggle", "home"]])), true)
-  assert.equal(model.catchesClicks(model.rest), false)
-})
 test("a notification during a search waits, the field keeps what was typed", () => {
   const state = island([["toggle", "home"], ["type", "fir"]])
   assert.equal(modeOf(state, { notification: true }), "launcher")

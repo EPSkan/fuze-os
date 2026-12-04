@@ -68,10 +68,7 @@ pub enum CalendarAction {
 #[derive(Subcommand)]
 pub enum ContactsAction {
     Install,
-    List {
-        #[arg(long)]
-        account: Option<String>,
-    },
+    List,
     Save {
         account: String,
         #[arg(long)]
@@ -144,15 +141,10 @@ pub fn run(action: AccountsAction) -> Result<()> {
         AccountsAction::OpenFile => {
             let path = store.user_path("accounts");
             fs::create_dir_all(path.parent().expect("a configuration directory"))?;
-            match fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
-                Ok(_) => {}
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-                Err(error) => return Err(error.into()),
-            }
+            fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(&path)?;
             if !std::process::Command::new("xdg-open")
                 .arg(path)
                 .stdout(std::process::Stdio::null())
@@ -306,33 +298,25 @@ pub fn run(action: AccountsAction) -> Result<()> {
             save(&store, &all)?;
         }
         AccountsAction::Sync { if_stale } => {
-            if all.is_empty() {
-                println!("{}", json!({"accounts":[]}));
-                return Ok(());
-            }
-            if if_stale
-                && all.iter().all(|entry| {
-                    cache::read(&dir, entry["id"].as_str().unwrap_or_default()).is_ok_and(|cache| {
-                        cache["synced_at"].as_i64().is_some_and(|time| {
-                            chrono::Utc::now().timestamp() - time < SYNC_INTERVAL_SECONDS
-                        })
-                    })
-                })
-            {
-                println!("{}", snapshot(&store, &dir)?);
-                return Ok(());
-            }
-            let client = http::client()?;
-            let keyring = keyring::Keyring::open()?;
-            let mut failed = false;
+            let mut due = Vec::new();
             for entry in &all {
                 let old = cache::read(&dir, text(entry, "id")?)?;
-                let stale = old["synced_at"]
-                    .as_i64()
-                    .is_none_or(|t| chrono::Utc::now().timestamp() - t >= SYNC_INTERVAL_SECONDS);
-                if (!if_stale || stale) && sync_one(&store, &dir, entry, &client, &keyring).is_err()
+                if !if_stale
+                    || old["synced_at"]
+                        .as_i64()
+                        .is_none_or(|t| chrono::Utc::now().timestamp() - t >= SYNC_INTERVAL_SECONDS)
                 {
-                    failed = true;
+                    due.push(entry);
+                }
+            }
+            let mut failed = false;
+            if !due.is_empty() {
+                let client = http::client()?;
+                let keyring = keyring::Keyring::open()?;
+                for entry in due {
+                    if sync_one(&store, &dir, entry, &client, &keyring).is_err() {
+                        failed = true;
+                    }
                 }
             }
             println!("{}", snapshot(&store, &dir)?);

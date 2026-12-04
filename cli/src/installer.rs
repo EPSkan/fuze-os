@@ -38,8 +38,6 @@ pub enum InstallAction {
         #[arg(long)]
         update_repo: Option<String>,
     },
-    /// Exercise the installer with fictional disks; accepts one JSON request on stdin.
-    Simulate,
     /// Install on a confirmed disk or existing partitions. Settings and secrets arrive only on stdin.
     Apply {
         #[arg(long)]
@@ -81,10 +79,6 @@ pub fn run(action: InstallAction) -> Result {
                 update_repo.as_deref(),
             );
         }
-        InstallAction::Simulate => {
-            println!("{}", flow::simulate(&flow::read_request()?)?);
-            return Ok(());
-        }
         InstallAction::Apply {
             source,
             repo,
@@ -108,7 +102,7 @@ pub fn run(action: InstallAction) -> Result {
             std::env::consts::ARCH,
             uefi_boot()?,
         )?,
-        InstallAction::Simulate | InstallAction::Apply { .. } | InstallAction::Tui { .. } => {
+        InstallAction::Apply { .. } | InstallAction::Tui { .. } => {
             unreachable!()
         }
     };
@@ -121,6 +115,35 @@ fn uefi_boot() -> Result<bool> {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
         _ => Err(tr("UEFI detection failed").into()),
+    }
+}
+
+fn check_repository(repository: &str) -> Result {
+    if !repository.starts_with("https://") && !repository.starts_with("file:///")
+        || repository.contains(['\n', '\r'])
+    {
+        return Err(tr("use a signed HTTPS or local package repository").into());
+    }
+    Ok(())
+}
+
+fn check_update_repo(update_repo: &str) -> Result {
+    if !update_repo.starts_with("https://") || update_repo.contains(['\n', '\r']) {
+        return Err(tr("installed updates require a signed HTTPS repository").into());
+    }
+    Ok(())
+}
+
+fn login_taken(login: &str) -> Result<bool> {
+    match Command::new("getent")
+        .args(["passwd", login])
+        .output()?
+        .status
+        .code()
+    {
+        Some(2) => Ok(false),
+        Some(0) => Ok(true),
+        _ => Err(tr("account lookup failed").into()),
     }
 }
 

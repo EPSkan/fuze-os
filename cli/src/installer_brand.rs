@@ -1,6 +1,6 @@
 use super::{Result, style, token};
 use fuze::i18n::{share_path, tr};
-use kurbo::{Affine, BezPath, Point, Shape};
+use kurbo::{BezPath, Point, Shape};
 use ratatui::{Frame, layout::Rect, widgets::Paragraph};
 use serde_json::Value;
 use std::io::Write;
@@ -18,48 +18,8 @@ impl Logo {
     pub fn new(theme: &Value) -> Result<Self> {
         let view =
             numbers(attribute(SOURCE, "viewBox").ok_or_else(|| tr("missing logo viewBox"))?)?;
-        let mut transforms = vec![Affine::IDENTITY];
-        let mut outline = BezPath::new();
-        for tag in SOURCE
-            .split('<')
-            .filter_map(|part| part.split_once('>').map(|(tag, _)| tag))
-        {
-            if tag.starts_with("g ") {
-                let mut transform = *transforms
-                    .last()
-                    .ok_or_else(|| tr("missing logo transform"))?;
-                if let Some(source) = attribute(tag, "transform") {
-                    for operation in source.split(')').filter(|part| !part.trim().is_empty()) {
-                        let (name, values) = operation
-                            .split_once('(')
-                            .ok_or_else(|| tr("invalid logo transform"))?;
-                        let values = numbers(values)?;
-                        transform *= match name.trim() {
-                            "translate" => {
-                                Affine::translate((values[0], *values.get(1).unwrap_or(&0.0)))
-                            }
-                            "scale" => Affine::scale_non_uniform(
-                                values[0],
-                                *values.get(1).unwrap_or(&values[0]),
-                            ),
-                            _ => return Err(tr("unsupported logo transform").into()),
-                        };
-                    }
-                }
-                transforms.push(transform);
-            } else if tag == "/g" {
-                transforms.pop();
-            } else if tag.starts_with("path ") {
-                let mut path =
-                    BezPath::from_svg(attribute(tag, "d").ok_or_else(|| tr("missing logo path"))?)?;
-                path.apply_affine(
-                    *transforms
-                        .last()
-                        .ok_or_else(|| tr("missing logo transform"))?,
-                );
-                outline.extend(path);
-            }
-        }
+        let outline =
+            BezPath::from_svg(attribute(SOURCE, "d").ok_or_else(|| tr("missing logo path"))?)?;
         let columns = token(theme, "logo_columns");
         let rows = token(theme, "logo_rows");
         let filled = |x: u16, y: u16| {

@@ -1,4 +1,7 @@
-use super::{Result, flow, inventory, partitions, read_disks, uefi_boot};
+use super::{
+    Result, check_repository, check_update_repo, flow, inventory, login_taken, partitions,
+    read_disks, uefi_boot,
+};
 use fuze::i18n::tr;
 use fuze::tr as trf;
 use serde_json::{Value as Json, json};
@@ -24,14 +27,8 @@ pub fn apply(source: &Path, repository: &str, update_repo: &str, request: &Json)
         return Err(tr("Secure Boot must be disabled for this installer").into());
     }
     let source = source.canonicalize()?;
-    if !repository.starts_with("https://") && !repository.starts_with("file:///")
-        || repository.contains(['\n', '\r'])
-    {
-        return Err(tr("use a signed HTTPS or local package repository").into());
-    }
-    if !update_repo.starts_with("https://") || update_repo.contains(['\n', '\r']) {
-        return Err(tr("installed updates require a signed HTTPS repository").into());
-    }
+    check_repository(repository)?;
+    check_update_repo(update_repo)?;
     if request["confirmed"] != true {
         return Err(tr("explicit disk-erasure confirmation is required").into());
     }
@@ -52,22 +49,12 @@ pub fn apply(source: &Path, repository: &str, update_repo: &str, request: &Json)
     if current != request["plan"] {
         return Err(tr("the selected disk changed; review it again").into());
     }
-    match Command::new("getent")
-        .args([
-            "passwd",
-            request["settings"]["login"]
-                .as_str()
-                .expect("validated login"),
-        ])
-        .output()?
-        .status
-        .code()
-    {
-        Some(2) => {}
-        Some(0) => {
-            return Err(tr("the username is reserved by the installation environment").into());
-        }
-        _ => return Err(tr("account lookup failed").into()),
+    if login_taken(
+        request["settings"]["login"]
+            .as_str()
+            .expect("validated login"),
+    )? {
+        return Err(tr("the username is reserved by the installation environment").into());
     }
     prerequisites(&source)?;
     let work = PathBuf::from(format!("/run/fuze-installer-{}", std::process::id()));
@@ -418,11 +405,7 @@ fn prepare_partitions(plan: &Json, work: &Path) -> Result<(String, String)> {
 }
 
 pub fn verify_repository(source: &Path, repository: &str, work: &Path) -> Result {
-    if (!repository.starts_with("https://") && !repository.starts_with("file:///"))
-        || repository.contains(['\n', '\r'])
-    {
-        return Err(tr("use a signed HTTPS or local repository").into());
-    }
+    check_repository(repository)?;
     prerequisites(source)?;
     let verify = work.join("verify");
     fs::create_dir(&verify)?;

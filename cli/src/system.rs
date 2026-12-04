@@ -279,8 +279,7 @@ fn share_language(store: &crate::config::Store) -> Result {
     let file = user_language_file();
     match language {
         Some(language) => {
-            std::fs::create_dir_all(file.parent().expect("a directory"))?;
-            std::fs::write(&file, format!("LANGUAGE={language}\n"))?;
+            fuze::write_atomic(&file, format!("LANGUAGE={language}\n").as_bytes(), false)?;
             let _ = crate::output(
                 "systemctl",
                 &["--user", "set-environment", &format!("LANGUAGE={language}")],
@@ -319,8 +318,7 @@ fn set_locale(locale: &str) -> Result {
         tool("pkexec", &["/usr/lib/fuze/fuze-root", "locale", locale])?;
     }
     let file = user_locale_file();
-    std::fs::create_dir_all(file.parent().expect("a directory"))?;
-    std::fs::write(&file, format!("LANG={locale}\n"))?;
+    fuze::write_atomic(&file, format!("LANG={locale}\n").as_bytes(), false)?;
     Ok(())
 }
 

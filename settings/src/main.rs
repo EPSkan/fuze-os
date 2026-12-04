@@ -131,13 +131,7 @@ fn main() -> gtk::glib::ExitCode {
         .flags(gtk::gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
     app.connect_startup(|app| {
-        gtk::Widget::set_default_direction(
-            if ::fuze::i18n::export()["metadata"]["direction"] == "rtl" {
-                gtk::TextDirection::Rtl
-            } else {
-                gtk::TextDirection::Ltr
-            },
-        );
+        fuze_settings::set_direction();
         appearance::watch_style(app);
         let style = gtk::CssProvider::new();
         style.load_from_string(include_str!("style.css"));
@@ -171,25 +165,6 @@ fn build_window(app: &adw::Application) {
     });
     context.reload();
     window::build(app, context, toasts);
-}
-
-/// Empty a page built from the system, before filling it again with what is there now.
-pub fn clear(page: &adw::PreferencesPage) {
-    fn collect(child: Option<gtk::Widget>, groups: &mut Vec<adw::PreferencesGroup>) {
-        let mut child = child;
-        while let Some(current) = child {
-            match current.clone().downcast::<adw::PreferencesGroup>() {
-                Ok(group) => groups.push(group),
-                Err(other) => collect(other.first_child(), groups),
-            }
-            child = current.next_sibling();
-        }
-    }
-    let mut groups = Vec::new();
-    collect(page.first_child(), &mut groups);
-    for group in groups {
-        page.remove(&group);
-    }
 }
 
 /// Run a `fuze` command off the main thread (joining a network or pairing takes seconds), then

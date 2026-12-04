@@ -55,10 +55,7 @@ fn artwork(dir: &Path, url: &str) -> Result<PathBuf> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(tr("the album art is too large").into());
     }
-    fs::create_dir_all(dir)?;
-    let partial = path.with_extension("part");
-    fs::write(&partial, bytes)?;
-    fs::rename(&partial, &path)?;
+    fuze::write_atomic(&path, &bytes, false)?;
     prune(dir, KEPT)?;
     Ok(path)
 }

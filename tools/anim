@@ -79,22 +79,16 @@ setup() {
 # The page's list: every video there is, those of an earlier run included, so filming a few again
 # keeps the rest.
 index() {
-  local mode entry id name title file first=1
+  local mode entry id name title file
   cp "$ROOT/tools/anim.html" "$out/index.html"
-  {
-    echo "{\"pace\": $pace, \"videos\": ["
-    for mode in dark light; do
-      for entry in "${scenarios[@]}"; do
-        IFS='|' read -r id name title <<<"$entry"
-        file=$mode-$name.mp4
-        [[ -f $out/$file ]] || continue
-        (( first )) || echo ","
-        first=0
-        printf '{"id": "%s", "file": "%s", "mode": "%s", "title": "%s"}' "$id" "$file" "$mode" "$title"
-      done
+  for mode in dark light; do
+    for entry in "${scenarios[@]}"; do
+      IFS='|' read -r id name title <<<"$entry"
+      file=$mode-$name.mp4
+      [[ -f $out/$file ]] || continue
+      jq -n --arg id "$id" --arg file "$file" --arg mode "$mode" --arg title "$title" '$ARGS.named'
     done
-    echo "]}"
-  } >"$out/index.json"
+  done | jq -s --argjson pace "$pace" '{pace: $pace, videos: .}' >"$out/index.json"
 }
 
 # A user settings file back as it was: its old content, or none.
@@ -108,7 +102,7 @@ put() {
 
 record() {
   local only=("$@") mode entry name
-  command -v bc nc >/dev/null || { echo "tools/anim: needs bc and nc" >&2; exit 1; }
+  command -v bc nc jq >/dev/null || { echo "tools/anim: needs bc, nc and jq" >&2; exit 1; }
   read -r width height < <(vm "hyprctl monitors -j | jq -r '.[0] | \"\(.width / .scale | floor) \(.height / .scale | floor)\"'")
   vm 'command -v wf-recorder >/dev/null || sudo pacman -S --noconfirm --needed wf-recorder >/dev/null'
   # The user's own theme and appearance come back as they were, whatever happens (globals: the

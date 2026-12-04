@@ -13,14 +13,7 @@ cleanup() {
 trap cleanup EXIT
 cleanup
 vm "pacman -Q fuze-app-icons; test -f \"\$FUZE_PATH/app-icons/brave-desktop.svg\"; test -f /usr/share/licenses/fuze-app-icons/COPYING" >/dev/null
-vm 'bash -s' <<'GUEST'
-set -euo pipefail
-probe=$(mktemp -d)
-trap 'rm -rf "$probe"' EXIT
-for component in Commons Island Spotlight Dock; do
-  ln -s "$FUZE_PATH/shell/$component" "$probe/$component"
-done
-cat > "$probe/shell.qml" <<'QML'
+qml_probe 'base app drawings passed' <<'QML'
 import QtQuick
 import Quickshell
 import qs.Commons
@@ -53,9 +46,6 @@ ShellRoot {
   }
 }
 QML
-timeout 10 quickshell -p "$probe" > "$probe/log" 2>&1 || { cat "$probe/log"; exit 1; }
-grep -q 'base app drawings passed' "$probe/log" || { cat "$probe/log"; exit 1; }
-GUEST
 wait_for "'FuzeApps-red-fuze'" 'gsettings get org.gnome.desktop.interface icon-theme' || fail "app icons: GTK is not using the packaged theme"
 vm 'fuze-shell ipc call launcher close; fuze config set dock.pinned "[\"be.fuze.IconProbe\"]"; fuze config set dock.show_running false; fuze config set dock.show_trash false; fuze config set dock.autohide false; fuze config set dock.position bottom; fuze config set dock.background true; fuze config set dock.enabled true' >/dev/null
 wait_for 1 "hyprctl layers -j | jq '[.. | objects | select(.namespace? == \"fuze-dock\")] | length'" || fail "app icons: dock did not appear"

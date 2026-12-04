@@ -165,6 +165,22 @@ pub fn new(
     button
 }
 
+/// A toggle that runs `fuze <args> <true|false>` when flipped.
+pub fn command(
+    active: bool,
+    page: &adw::PreferencesPage,
+    context: &Rc<crate::Context>,
+    args: &[&str],
+) -> gtk::ToggleButton {
+    let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+    let (page, context) = (page.clone(), context.clone());
+    new(active, &context.value("theme"), move |on| {
+        let on = on.to_string();
+        crate::run(&page, &context, &[&args[..], &[on]].concat(), None);
+        true
+    })
+}
+
 /// A row whose whole width flips its toggle.
 pub fn row(title: &str, toggle: &gtk::ToggleButton) -> adw::ActionRow {
     let row = crate::rows::plain(title, None);

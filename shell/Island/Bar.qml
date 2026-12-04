@@ -126,7 +126,7 @@ PanelWindow {
   // A click anywhere else closes what the user opened: while something is open the bar's mask
   // covers its surface and every click outside the island lands here, and a transparent surface
   // takes the rest of the screen.
-  readonly property bool catching: Model.catchesClicks(islandState)
+  readonly property bool catching: islandState.open !== ""
 
   PanelWindow {
     id: backdrop

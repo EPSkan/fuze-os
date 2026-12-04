@@ -67,24 +67,14 @@ impl Fuze {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|error| {
-                trf!(
-                    "cannot run {program}: {error}",
-                    program = self.program.display(),
-                    error = error
-                )
-            })?;
+            .map_err(|error| self.cannot_run(error))?;
         if let Some(mut stdin) = child.stdin.take() {
             // A command that does not ask closes its end early: that is not an error.
             let _ = writeln!(stdin, "{input}");
         }
-        let output = child.wait_with_output().map_err(|error| {
-            trf!(
-                "cannot run {program}: {error}",
-                program = self.program.display(),
-                error = error
-            )
-        })?;
+        let output = child
+            .wait_with_output()
+            .map_err(|error| self.cannot_run(error))?;
         result(&output)
     }
 
@@ -123,14 +113,16 @@ impl Fuze {
         let output = Command::new(&self.program)
             .args(args)
             .output()
-            .map_err(|error| {
-                trf!(
-                    "cannot run {program}: {error}",
-                    program = self.program.display(),
-                    error = error
-                )
-            })?;
+            .map_err(|error| self.cannot_run(error))?;
         result(&output).map(|()| String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+
+    fn cannot_run(&self, error: std::io::Error) -> String {
+        trf!(
+            "cannot run {program}: {error}",
+            program = self.program.display(),
+            error = error
+        )
     }
 }
 

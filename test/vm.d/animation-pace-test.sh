@@ -3,14 +3,7 @@
 # apps stop animating, and Hyprland keeps windows still and crossfades workspaces.
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib.sh"
-vm 'bash -s' <<'GUEST'
-set -euo pipefail
-probe=$(mktemp -d)
-trap 'rm -rf "$probe"' EXIT
-for component in Commons Island Spotlight Dock; do
-  ln -s "$FUZE_PATH/shell/$component" "$probe/$component"
-done
-cat > "$probe/shell.qml" <<'QML'
+qml_probe 'animation pace passed' <<'QML'
 import QtQuick
 import Quickshell
 import qs.Commons
@@ -66,9 +59,6 @@ ShellRoot {
   }
 }
 QML
-timeout 10 quickshell -p "$probe" > "$probe/log" 2>&1 || { cat "$probe/log"; exit 1; }
-grep -q 'animation pace passed' "$probe/log" || { cat "$probe/log"; exit 1; }
-GUEST
 
 trap 'vm "fuze config reset theme.animation.enabled"' EXIT
 vm 'fuze config set theme.animation.enabled false'

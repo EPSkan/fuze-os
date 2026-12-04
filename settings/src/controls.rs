@@ -254,6 +254,39 @@ pub fn confirm(heading: &str, verb: &str, appearance: adw::ResponseAppearance) -
     dialog
 }
 
+/// Ask for one file of the `kind` named, read by its `mimes`; `chosen` gets its path, and nothing
+/// happens when the dialog is dismissed.
+pub fn pick_file(
+    over: &impl IsA<gtk::Widget>,
+    title: &str,
+    (kind, mimes): (&str, &[&str]),
+    folder: Option<std::path::PathBuf>,
+    chosen: impl FnOnce(std::path::PathBuf) + 'static,
+) {
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some(kind));
+    for mime in mimes {
+        filter.add_mime_type(mime);
+    }
+    let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
+    filters.append(&filter);
+    let dialog = gtk::FileDialog::builder()
+        .title(title)
+        .filters(&filters)
+        .build();
+    dialog.set_initial_folder(folder.map(gtk::gio::File::for_path).as_ref());
+    let window = over.root().and_downcast::<gtk::Window>();
+    dialog.open(
+        window.as_ref(),
+        None::<&gtk::gio::Cancellable>,
+        move |file| {
+            if let Some(path) = file.ok().and_then(|file| file.path()) {
+                chosen(path);
+            }
+        },
+    );
+}
+
 /// A password or a code: hidden, and Enter answers the dialog it is in.
 pub fn secret(title: &str) -> adw::PasswordEntryRow {
     adw::PasswordEntryRow::builder()

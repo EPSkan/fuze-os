@@ -44,7 +44,7 @@ private func fixture() throws -> URL {
     try Data("quiet splash".utf8).write(to: personal.appendingPathComponent("kernel-cmdline"))
     let machine = VirtualMachine(resources: directory, executable: URL(fileURLWithPath: "/usr/bin/false"),
                                  directory: personal,
-                                 hostCPUs: 24, hostMemory: 64 * 1024 * 1024 * 1024)
+                                 configuration: VMConfiguration(hostCPUs: 24, hostMemory: 64 * 1024 * 1024 * 1024, primaryScreen: ""))
     let args = try machine.arguments()
     #expect(!args.contains("-virtfs"))
     #expect(!args.contains { $0.contains("hostfwd") })
@@ -62,7 +62,8 @@ private func fixture() throws -> URL {
     }
     let personal = directory.appendingPathComponent("personal")
     let machine = VirtualMachine(resources: directory, executable: URL(fileURLWithPath: "/usr/bin/false"),
-                                 directory: personal, hostCPUs: 2, hostMemory: 4 * 1024 * 1024 * 1024)
+                                 directory: personal,
+                                 configuration: VMConfiguration(hostCPUs: 2, hostMemory: 4 * 1024 * 1024 * 1024, primaryScreen: ""))
     await #expect(throws: VMError.self) { try await machine.start() }
     let descriptor = open(personal.appendingPathComponent("vm.lock").path, O_RDWR)
     defer { close(descriptor) }

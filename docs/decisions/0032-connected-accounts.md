@@ -186,14 +186,13 @@ restent intactes lors d'une édition.
 | `reqwest` | 0.12.28 | HTTPS bloquant, JSON, formulaire, TLS Rustls | MIT ou Apache-2.0 |
 | `oauth2` | 5.0.0 | PKCE, génération des preuves et échanges OAuth | MIT ou Apache-2.0 |
 | `quick-xml` | 0.42.0 | XML CalDAV/CardDAV | MIT |
-| `ical` | 0.11.0 | Lecture iCalendar et vCard | Apache-2.0, fichier LICENSE |
 | `chrono` | 0.4.45 | Dates, heures et fenêtre de synchronisation | MIT ou Apache-2.0 |
 
 `reqwest` reste sur la famille utilisée par `oauth2` pour ne pas compiler deux
 clients HTTP. Les features inutilisées sont désactivées. Les licences de toutes
 les dépendances résolues et leur compilation sur aarch64 et x86_64 sont vérifiées
-avant livraison. La bibliothèque `ical` déclare un fichier de licence plutôt
-qu'un identifiant SPDX ; son fichier amont est Apache-2.0.
+avant livraison. iCalendar et vCard se lisent sans bibliothèque : `vcard.rs`
+déplie les lignes et sépare nom, paramètres (guillemets compris) et valeur.
 
 Aucune nouvelle dépendance pour le trousseau ou le stockage JSON. Aucun moteur
 de récurrence local : les fournisseurs développent les occurrences. La réponse
@@ -261,4 +260,3 @@ données personnelles chez Fuze.
 - [Contacts Google People](https://developers.google.com/people/api/rest/v1/people.connections/list).
 - [Mots de passe d'application Apple](https://support.apple.com/en-us/102654).
 - [CalDAV, expansion des récurrences](https://datatracker.ietf.org/doc/html/rfc4791#section-9.6.5).
-- [Licence du parseur iCalendar/vCard](https://github.com/Peltoche/ical-rs/blob/master/LICENSE).

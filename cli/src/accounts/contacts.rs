@@ -20,13 +20,11 @@ pub fn run(action: ContactsAction) -> Result<()> {
     }
     let store = Store::from_env();
     let dir = cache::directory()?;
-    if let ContactsAction::List { account: filter } = &action {
+    if matches!(action, ContactsAction::List) {
         let mut result = Vec::new();
         let mut status = Vec::new();
         for account in accounts(&store)? {
-            if !enabled(&account, "contacts")
-                || filter.as_ref().is_some_and(|id| account["id"] != *id)
-            {
+            if !enabled(&account, "contacts") {
                 continue;
             }
             let data = cache::read(&dir, text(&account, "id")?)?;
@@ -47,7 +45,7 @@ pub fn run(action: ContactsAction) -> Result<()> {
         ContactsAction::Delete { account, id, etag } => {
             (account, Some(id.as_str()), Some(etag.as_str()))
         }
-        ContactsAction::List { .. } | ContactsAction::Install => unreachable!(),
+        ContactsAction::List | ContactsAction::Install => unreachable!(),
     };
     let entry = find(&mut all, account)?.clone();
     if !enabled(&entry, "contacts") {

@@ -39,15 +39,13 @@ pub fn fill_wired(page: &adw::PreferencesPage, context: &Rc<Context>) {
             tr("Cable unplugged")
         };
         let row = crate::rows::item(&tr("Ethernet"), "ethernet", false, Some(state));
-        let device = port["device"].as_str().unwrap_or_default().to_owned();
-        let switch = crate::toggle::new(port["connected"] == true, &context.value("theme"), {
-            let (page, context) = (page.clone(), context.clone());
-            move |on| {
-                let on = on.to_string();
-                crate::run(&page, &context, &["network", "wired", &device, &on], None);
-                true
-            }
-        });
+        let device = port["device"].as_str().unwrap_or_default();
+        let switch = crate::toggle::command(
+            port["connected"] == true,
+            page,
+            context,
+            &["network", "wired", device],
+        );
         switch.set_sensitive(plugged);
         row.add_suffix(&switch);
         group.add(&row);
@@ -58,14 +56,7 @@ pub fn fill_wired(page: &adw::PreferencesPage, context: &Rc<Context>) {
 fn wifi(page: &adw::PreferencesPage, context: &Rc<Context>, wifi: &Json) {
     let group = adw::PreferencesGroup::builder().title(tr("Wi-Fi")).build();
     let on = wifi["on"] == true;
-    let switch = crate::toggle::new(on, &context.value("theme"), {
-        let (page, context) = (page.clone(), context.clone());
-        move |on| {
-            let on = on.to_string();
-            crate::run(&page, &context, &["network", "wifi", &on], None);
-            true
-        }
-    });
+    let switch = crate::toggle::command(on, page, context, &["network", "wifi"]);
     switch.set_tooltip_text(Some(&tr("Wi-Fi")));
     group.set_header_suffix(Some(&switch));
     page.add(&group);
@@ -73,29 +64,13 @@ fn wifi(page: &adw::PreferencesPage, context: &Rc<Context>, wifi: &Json) {
         return;
     }
     let networks = wifi["networks"].as_array().cloned().unwrap_or_default();
-    let (mine, others): (Vec<&Json>, Vec<&Json>) = networks
-        .iter()
-        .partition(|network| network["saved"] == true);
-    if !mine.is_empty() {
-        let known = adw::PreferencesGroup::builder()
-            .title(tr("My networks"))
-            .build();
-        for network in mine {
-            known.add(&network_row(page, context, network));
-        }
-        page.add(&known);
-    }
-    // The page scans as long as it shows (`fuze network watch`), as the Bluetooth page searches.
-    let nearby = adw::PreferencesGroup::builder()
-        .title(tr("Nearby networks"))
-        .build();
-    if others.is_empty() {
-        nearby.add(&crate::rows::searching());
-    }
-    for network in others {
-        nearby.add(&network_row(page, context, network));
-    }
-    page.add(&nearby);
+    crate::rows::known_and_nearby(
+        page,
+        &networks,
+        "saved",
+        (&tr("My networks"), &tr("Nearby networks")),
+        |network| network_row(page, context, network),
+    );
 }
 
 fn network_row(

@@ -9,7 +9,6 @@ what="${lead}(helper|function to|this (function|method|class|component|module|fi
 code="${lead}(let |const |var |fn |pub fn |function |if \(|for \(|while \(|return [^ ]+;|[A-Za-z_][A-Za-z0-9_.]*\(.*\);[[:space:]]*$|\}[[:space:]]*$)"
 hits=""
 while IFS= read -r file; do
-  [[ -f $ROOT/$file ]] || continue
   found=$({ grep -inE "$what" "$ROOT/$file" || true; grep -nE "$code" "$ROOT/$file" || true; } | sed "s|^|$file:|")
   [[ -n $found ]] && hits+="$found"$'\n'
 done < <(repo_files '*.rs' '*.qml' '*.js' '*.lua' '*.swift' 'bin/*' 'install/*.sh' 'tools/*')

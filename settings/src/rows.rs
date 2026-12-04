@@ -74,3 +74,51 @@ pub fn connection(connected: bool) -> String {
 pub fn searching() -> adw::ActionRow {
     plain(&tr("Searching…"), None)
 }
+
+/// The user's own things nearby (`known` is true), when there are some, then the others. The page
+/// looks as long as it shows (`fuze network watch`, `fuze bluetooth watch`): nothing to start,
+/// nothing to show while none is found.
+pub fn known_and_nearby(
+    page: &adw::PreferencesPage,
+    things: &[serde_json::Value],
+    known: &str,
+    (mine_title, nearby_title): (&str, &str),
+    row: impl Fn(&serde_json::Value) -> adw::ActionRow,
+) {
+    let (mine, others): (Vec<_>, Vec<_>) = things.iter().partition(|thing| thing[known] == true);
+    let group = |title: &str, things: Vec<&serde_json::Value>| {
+        let group = adw::PreferencesGroup::builder().title(title).build();
+        for thing in things {
+            group.add(&row(thing));
+        }
+        page.add(&group);
+        group
+    };
+    if !mine.is_empty() {
+        group(mine_title, mine);
+    }
+    let searching = others.is_empty();
+    let nearby = group(nearby_title, others);
+    if searching {
+        nearby.add(&self::searching());
+    }
+}
+
+/// Empty a page built from the system, before filling it again with what is there now.
+pub fn clear(page: &adw::PreferencesPage) {
+    fn collect(child: Option<gtk::Widget>, groups: &mut Vec<adw::PreferencesGroup>) {
+        let mut child = child;
+        while let Some(current) = child {
+            match current.clone().downcast::<adw::PreferencesGroup>() {
+                Ok(group) => groups.push(group),
+                Err(other) => collect(other.first_child(), groups),
+            }
+            child = current.next_sibling();
+        }
+    }
+    let mut groups = Vec::new();
+    collect(page.first_child(), &mut groups);
+    for group in groups {
+        page.remove(&group);
+    }
+}

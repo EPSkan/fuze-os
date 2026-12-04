@@ -195,10 +195,7 @@ const SIDEBAR: &[&[Entry]] = &[
 
 /// Every text the window shows from its tables, for the translation check (i18n.sh).
 pub fn strings() -> impl Iterator<Item = &'static str> {
-    SIDEBAR
-        .iter()
-        .flat_map(|section| section.iter())
-        .chain(SUBPAGES)
+    entries()
         .flat_map(|entry| std::iter::once(entry.title).chain(entry.keywords.iter().copied()))
         .filter(|text| !text.is_empty())
 }
@@ -214,11 +211,16 @@ const SUBPAGES: &[Entry] = &[
     rows("display_options", "sliders"),
 ];
 
+fn sidebar() -> impl Iterator<Item = &'static Entry> {
+    SIDEBAR.iter().copied().flatten()
+}
+
+fn entries() -> impl Iterator<Item = &'static Entry> {
+    sidebar().chain(SUBPAGES)
+}
+
 fn entry(id: &str) -> &'static Entry {
-    SIDEBAR
-        .iter()
-        .flat_map(|section| section.iter())
-        .chain(SUBPAGES)
+    entries()
         .find(|entry| entry.id == id)
         .unwrap_or_else(|| panic!("no entry '{id}'"))
 }
@@ -406,10 +408,7 @@ thread_local! {
 /// Open a page by id: a sidebar one is selected, a sub-page opens over its parent. Unknown ids
 /// are ignored (an old link, a typo).
 pub fn show(id: &str) {
-    let position = SIDEBAR
-        .iter()
-        .flat_map(|section| section.iter())
-        .position(|entry| entry.id == id);
+    let position = sidebar().position(|entry| entry.id == id);
     if let Some(position) = position {
         SIDEBAR_LIST.with(|list| {
             if let Some(list) = &*list.borrow() {
@@ -421,11 +420,7 @@ pub fn show(id: &str) {
     let Some(sub) = SUBPAGES.iter().find(|entry| entry.id == id) else {
         return;
     };
-    if let Some(parent) = SIDEBAR
-        .iter()
-        .flat_map(|section| section.iter())
-        .find(|entry| entry.links.contains(&id))
-    {
+    if let Some(parent) = sidebar().find(|entry| entry.links.contains(&id)) {
         show(parent.id);
     }
     LINK_OPENER.with(|opener| {
@@ -483,7 +478,7 @@ fn dialog(entry: &'static Entry, context: &Rc<Context>) -> adw::Dialog {
 /// show it. Every page does it each time it shows, and after a command it ran (`crate::run`).
 pub fn refresh(page: &adw::PreferencesPage, context: &Rc<Context>) {
     let entry = entry(&page.widget_name());
-    crate::clear(page);
+    crate::rows::clear(page);
     context.reload();
     match entry.content {
         Content::Rows => crate::build_page(page, pages::page(entry.id).groups, context),
@@ -531,21 +526,12 @@ mod tests {
 
     #[test]
     fn every_entry_and_link_resolves_once() {
-        let mut ids: Vec<&str> = SIDEBAR
-            .iter()
-            .flat_map(|section| section.iter())
-            .chain(SUBPAGES)
-            .map(|entry| entry.id)
-            .collect();
+        let mut ids: Vec<&str> = entries().map(|entry| entry.id).collect();
         let count = ids.len();
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), count, "an id is used twice");
-        for entry in SIDEBAR
-            .iter()
-            .flat_map(|section| section.iter())
-            .chain(SUBPAGES)
-        {
+        for entry in entries() {
             for link in entry.links {
                 super::entry(link);
             }
@@ -560,9 +546,7 @@ mod tests {
             );
         }
         // Every page of rows is reachable: an entry of its own, or shown inside another.
-        let shown: Vec<&str> = SIDEBAR
-            .iter()
-            .flat_map(|section| section.iter())
+        let shown: Vec<&str> = sidebar()
             .flat_map(|entry| entry.shows.iter().copied())
             .collect();
         for page in pages::PAGES {

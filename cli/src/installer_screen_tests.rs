@@ -1,8 +1,25 @@
 use super::*;
+use ratatui::buffer::Buffer;
 use std::fs;
 
-fn render(frame: &mut Frame, theme: &Value, step: usize, title: &str, page: &Page<'_>) -> Targets {
-    super::render(frame, theme, step, title, page, &Logo::new(theme).unwrap())
+fn draw(
+    theme: &Value,
+    (width, height): (u16, u16),
+    step: usize,
+    title: &str,
+    page: &Page<'_>,
+) -> (Buffer, Targets) {
+    let mut terminal =
+        ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
+    let mut targets = Targets::default();
+    terminal
+        .draw(|frame| targets = render(frame, theme, step, title, page, &Logo::new(theme).unwrap()))
+        .unwrap();
+    (terminal.backend().buffer().clone(), targets)
+}
+
+fn text(buffer: &Buffer) -> String {
+    buffer.content.iter().map(|cell| cell.symbol()).collect()
 }
 
 fn theme() -> Value {
@@ -25,26 +42,18 @@ fn theme() -> Value {
 fn shared_logo_renders_without_an_image_protocol_and_hides_in_compact_layout() {
     let theme = theme();
     for (width, height, sidebar) in [(108, 38, true), (80, 24, false)] {
-        let mut terminal =
-            ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
-        let mut targets = Targets::default();
-        terminal
-            .draw(|frame| {
-                targets = render(
-                    frame,
-                    &theme,
-                    0,
-                    "Language",
-                    &Page::Message {
-                        message: "",
-                        button: "Continue",
-                    },
-                );
-            })
-            .unwrap();
+        let (buffer, targets) = draw(
+            &theme,
+            (width, height),
+            0,
+            "Language",
+            &Page::Message {
+                message: "",
+                button: "Continue",
+            },
+        );
         assert_eq!(targets.logo.is_some(), sidebar);
         if let Some(area) = targets.logo {
-            let buffer = terminal.backend().buffer();
             let filled = (area.y..area.bottom())
                 .flat_map(|y| (area.x..area.right()).map(move |x| (x, y)))
                 .filter(|&(x, y)| matches!(buffer[(x, y)].symbol(), "█" | "▀" | "▄"))
@@ -64,26 +73,19 @@ fn shared_logo_renders_without_an_image_protocol_and_hides_in_compact_layout() {
 #[test]
 fn rendered_password_stays_secret_and_mouse_targets_fit() {
     let theme = theme();
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
-    let mut targets = Targets::default();
-    terminal
-        .draw(|frame| {
-            targets = render(
-                frame,
-                &theme,
-                4,
-                "Password",
-                &Page::Input {
-                    value: "secret-password",
-                    secret: true,
-                    cursor: 15,
-                    error: None,
-                },
-            )
-        })
-        .unwrap();
-    let buffer = terminal.backend().buffer();
-    let text: String = buffer.content.iter().map(|cell| cell.symbol()).collect();
+    let (buffer, targets) = draw(
+        &theme,
+        (80, 24),
+        4,
+        "Password",
+        &Page::Input {
+            value: "secret-password",
+            secret: true,
+            cursor: 15,
+            error: None,
+        },
+    );
+    let text = text(&buffer);
     assert!(!text.contains("secret-password"));
     assert!(text.contains("••••"));
     assert!(
@@ -97,40 +99,36 @@ fn rendered_password_stays_secret_and_mouse_targets_fit() {
 fn forms_keep_mouse_targets_in_bounds_and_erase_warning_visible() {
     let theme = theme();
     for (width, height) in [(80, 24), (108, 38), (150, 45)] {
-        let mut terminal =
-            ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
-        let mut targets = Targets::default();
-        terminal
-            .draw(|frame| {
-                targets = render(
-                    frame,
-                    &theme,
-                    4,
-                    "Account",
-                    &Page::Input {
-                        value: "alex",
-                        secret: false,
-                        cursor: 5,
-                        error: None,
-                    },
-                );
-            })
-            .unwrap();
+        let (_, targets) = draw(
+            &theme,
+            (width, height),
+            4,
+            "Account",
+            &Page::Input {
+                value: "alex",
+                secret: false,
+                cursor: 5,
+                error: None,
+            },
+        );
         assert!(
             targets
                 .items
                 .iter()
                 .all(|(area, _)| area.right() <= width && area.bottom() <= height)
         );
-        terminal.draw(|frame| {
-            targets = render(frame, &theme, 5, "Confirm", &Page::Confirm {
+        let (buffer, targets) = draw(
+            &theme,
+            (width, height),
+            5,
+            "Confirm",
+            &Page::Confirm {
                 message: "EFI: /dev/nvme0n1p1\nTarget: /dev/nvme0n1p3\nUsername: alex\nLanguage: Français · France\nKeyboard: Belge\nTime zone: Europe · Brussels\nPassword: None\nProtection: None\n\nErase this partition? Other partitions are preserved.",
                 yes: false,
                 labels: &["Back", "Install"],
-            });
-        }).unwrap();
-        let buffer = terminal.backend().buffer();
-        let text: String = buffer.content.iter().map(|cell| cell.symbol()).collect();
+            },
+        );
+        let text = text(&buffer);
         assert!(text.contains("Erase this partition?"));
         assert!(text.contains("Other partitions are preserved."));
         assert!(targets.items.iter().any(|(_, hit)| matches!(hit, Hit::No)));
@@ -141,38 +139,26 @@ fn forms_keep_mouse_targets_in_bounds_and_erase_warning_visible() {
 #[test]
 fn first_screen_has_no_exit_button_or_decorative_markers() {
     let theme = theme();
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(150, 45)).unwrap();
-    let mut targets = Targets::default();
-    terminal
-        .draw(|frame| {
-            targets = render(
-                frame,
-                &theme,
-                0,
-                "Language",
-                &Page::Pick {
-                    query: "",
-                    labels: &["French (France)"],
-                    selected: 0,
-                    offset: 0,
-                    searchable: true,
-                },
-            );
-        })
-        .unwrap();
+    let (buffer, targets) = draw(
+        &theme,
+        (150, 45),
+        0,
+        "Language",
+        &Page::Pick {
+            query: "",
+            labels: &["French (France)"],
+            selected: 0,
+            offset: 0,
+            searchable: true,
+        },
+    );
     assert!(
         !targets
             .items
             .iter()
             .any(|(_, hit)| matches!(hit, Hit::Back))
     );
-    let text: String = terminal
-        .backend()
-        .buffer()
-        .content
-        .iter()
-        .map(|cell| cell.symbol())
-        .collect();
+    let text = text(&buffer);
     assert!(!text.contains("Installation"));
     for marker in ["→", "›", "⌕", "·", "01 / 06", "1 / 1"] {
         assert!(!text.contains(marker), "unexpected marker: {marker}");
@@ -183,24 +169,17 @@ fn first_screen_has_no_exit_button_or_decorative_markers() {
 fn confirmation_focus_does_not_swap_primary_and_secondary_styles() {
     let theme = theme();
     for yes in [false, true] {
-        let mut terminal =
-            ratatui::Terminal::new(ratatui::backend::TestBackend::new(108, 38)).unwrap();
-        let mut targets = Targets::default();
-        terminal
-            .draw(|frame| {
-                targets = render(
-                    frame,
-                    &theme,
-                    5,
-                    "Confirm",
-                    &Page::Confirm {
-                        message: "All files will be deleted.",
-                        yes,
-                        labels: &["Back", "Install"],
-                    },
-                );
-            })
-            .unwrap();
+        let (buffer, targets) = draw(
+            &theme,
+            (108, 38),
+            5,
+            "Confirm",
+            &Page::Confirm {
+                message: "All files will be deleted.",
+                yes,
+                labels: &["Back", "Install"],
+            },
+        );
         for (hit, background, focused) in
             [(Hit::No, "card", !yes), (Hit::Yes, "installer_accent", yes)]
         {
@@ -211,7 +190,7 @@ fn confirmation_focus_does_not_swap_primary_and_secondary_styles() {
                     matches!((&hit, candidate), (Hit::No, Hit::No) | (Hit::Yes, Hit::Yes))
                 })
                 .unwrap();
-            let cell = &terminal.backend().buffer()[(
+            let cell = &buffer[(
                 area.x + area.width / 2,
                 area.y + token(&theme, "button_padding_y"),
             )];
@@ -225,31 +204,19 @@ fn confirmation_focus_does_not_swap_primary_and_secondary_styles() {
 fn input_keeps_the_error_beside_the_field_and_the_password_secret() {
     let theme = theme();
     for (width, height) in [(80, 24), (108, 38)] {
-        let mut terminal =
-            ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
-        terminal
-            .draw(|frame| {
-                render(
-                    frame,
-                    &theme,
-                    4,
-                    "Confirm password",
-                    &Page::Input {
-                        value: "hidden-password",
-                        secret: true,
-                        cursor: 15,
-                        error: Some("The passwords do not match."),
-                    },
-                );
-            })
-            .unwrap();
-        let text: String = terminal
-            .backend()
-            .buffer()
-            .content
-            .iter()
-            .map(|cell| cell.symbol())
-            .collect();
+        let (buffer, _) = draw(
+            &theme,
+            (width, height),
+            4,
+            "Confirm password",
+            &Page::Input {
+                value: "hidden-password",
+                secret: true,
+                cursor: 15,
+                error: Some("The passwords do not match."),
+            },
+        );
+        let text = text(&buffer);
         assert!(text.contains("The passwords do not match."));
         assert!(!text.contains("hidden-password"));
         assert!(text.contains("••••"));
@@ -291,5 +258,29 @@ fn button_labels_have_equal_horizontal_and_vertical_margins() {
         let (right, bottom) = *letters.last().unwrap();
         assert_eq!(left - area.x, area.right() - right - 1, "{label}");
         assert_eq!(top - area.y, area.bottom() - bottom - 1, "{label}");
+    }
+}
+
+#[test]
+fn logo_cells_follow_the_brand_outline() {
+    let theme = theme();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(17, 7)).unwrap();
+    terminal
+        .draw(|frame| {
+            Logo::new(&theme)
+                .unwrap()
+                .render(frame, &theme, frame.area())
+        })
+        .unwrap();
+    let buffer = terminal.backend().buffer();
+    for (x, y, symbol) in [
+        (5, 1, "█"),
+        (15, 1, "▀"),
+        (1, 5, "█"),
+        (2, 6, "▀"),
+        (8, 5, " "),
+        (16, 6, " "),
+    ] {
+        assert_eq!(buffer[(x, y)].symbol(), symbol, "({x}, {y})");
     }
 }

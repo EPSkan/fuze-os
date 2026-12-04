@@ -1,7 +1,6 @@
-use super::{Result, error_text, flow, text, widgets::Ui};
+use super::{Result, error_text, flow, login_taken, text, widgets::Ui};
 use fuze::i18n::tr;
 use serde_json::{Value as Json, json};
-use std::process::Command;
 
 pub fn run(ui: &Ui, settings: &mut Json, simulation: bool) -> Result<bool> {
     let Some(login) =
@@ -13,17 +12,8 @@ pub fn run(ui: &Ui, settings: &mut Json, simulation: bool) -> Result<bool> {
                     error_text(code)
                 }));
             }
-            if !simulation {
-                match Command::new("getent")
-                    .args(["passwd", login])
-                    .output()?
-                    .status
-                    .code()
-                {
-                    Some(2) => {}
-                    Some(0) => return Ok(Some(tr("This username is already in use."))),
-                    _ => return Err(tr("account lookup failed").into()),
-                }
+            if !simulation && login_taken(login)? {
+                return Ok(Some(tr("This username is already in use.")));
             }
             Ok(None)
         })?

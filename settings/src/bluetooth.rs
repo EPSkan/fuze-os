@@ -29,14 +29,7 @@ pub fn fill(page: &adw::PreferencesPage, context: &Rc<Context>) {
     }
 
     let on = listing["powered"] == true;
-    let switch = crate::toggle::new(on, &context.value("theme"), {
-        let (page, context) = (page.clone(), context.clone());
-        move |on| {
-            let on = on.to_string();
-            crate::run(&page, &context, &["bluetooth", "power", &on], None);
-            true
-        }
-    });
+    let switch = crate::toggle::command(on, page, context, &["bluetooth", "power"]);
     switch.set_tooltip_text(Some(&tr("Bluetooth")));
     group.set_header_suffix(Some(&switch));
     if !on {
@@ -44,29 +37,13 @@ pub fn fill(page: &adw::PreferencesPage, context: &Rc<Context>) {
     }
 
     let devices = listing["devices"].as_array().cloned().unwrap_or_default();
-    let (mine, others): (Vec<&Json>, Vec<&Json>) =
-        devices.iter().partition(|device| device["paired"] == true);
-    if !mine.is_empty() {
-        let known = adw::PreferencesGroup::builder()
-            .title(tr("My devices"))
-            .build();
-        for device in mine {
-            known.add(&device_row(page, context, device));
-        }
-        page.add(&known);
-    }
-    // The page searches as long as it shows (`fuze bluetooth watch`), as the Wi-Fi page scans:
-    // nothing to start, nothing to show.
-    let nearby = adw::PreferencesGroup::builder()
-        .title(tr("Nearby devices"))
-        .build();
-    if others.is_empty() {
-        nearby.add(&crate::rows::searching());
-    }
-    for device in others {
-        nearby.add(&device_row(page, context, device));
-    }
-    page.add(&nearby);
+    crate::rows::known_and_nearby(
+        page,
+        &devices,
+        "paired",
+        (&tr("My devices"), &tr("Nearby devices")),
+        |device| device_row(page, context, device),
+    );
 }
 
 fn device_row(page: &adw::PreferencesPage, context: &Rc<Context>, device: &Json) -> adw::ActionRow {

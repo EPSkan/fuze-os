@@ -1,4 +1,7 @@
-use super::{Result, catalog, execute, flow, inventory, partitions, read_disks, uefi_boot};
+use super::{
+    Result, catalog, check_update_repo, execute, flow, inventory, login_taken, partitions,
+    read_disks, uefi_boot,
+};
 use fuze::i18n::tr;
 use serde_json::{Value as Json, json};
 use std::io::IsTerminal;
@@ -81,10 +84,7 @@ fn session(
             eprintln!("{error}");
             return blocked("package_verification_failed");
         }
-        let update_repo = update_repo.ok_or_else(|| tr("missing update repository"))?;
-        if !update_repo.starts_with("https://") || update_repo.contains(['\n', '\r']) {
-            return Err(tr("updates require a signed HTTPS repository").into());
-        }
+        check_update_repo(update_repo.ok_or_else(|| tr("missing update repository"))?)?;
     }
     let mut settings = json!({"locale":"fr_FR.UTF-8","keyboard":"fr","variant":"","console_keymap":"fr","timezone":"Europe/Paris","mode":"whole_disk","disk":"","root":"","efi":"","login":"","hostname":DEFAULT_HOSTNAME,"password":"","password_confirmation":"","encrypted":false});
     fuze::i18n::speak(text(&settings, "locale"));

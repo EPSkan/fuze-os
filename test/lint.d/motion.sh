@@ -17,7 +17,6 @@ while IFS= read -r file; do
     settings/src/*.rs) pattern=$rust ;;
     *) continue ;;
   esac
-  [[ -f $ROOT/$file ]] || continue
   found=$(sed -e '/^#\[cfg(test)\]/,$d' -e 's/Easing\.BezierSpline//g' "$ROOT/$file" | grep -nE "$pattern" | sed "s|^|$file:|") || true
   [[ -n $found ]] && hits+="$found"$'\n'
 done < <(repo_files .)

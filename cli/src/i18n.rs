@@ -209,19 +209,19 @@ fn catalog() -> &'static Catalog {
     if let Some(catalog) = *CATALOG.read().expect("catalog lock") {
         return catalog;
     }
-    let loaded: &'static Catalog = Box::leak(Box::new(load(&requested())));
-    let mut slot = CATALOG.write().expect("catalog lock");
-    if slot.is_none() {
-        *slot = Some(loaded);
-    }
-    slot.unwrap_or(loaded)
+    install(load(&requested()))
+}
+
+fn install(catalog: Catalog) -> &'static Catalog {
+    let catalog: &'static Catalog = Box::leak(Box::new(catalog));
+    *CATALOG.write().expect("catalog lock") = Some(catalog);
+    catalog
 }
 
 /// Read the interface language again (datetime.language): a long-running surface (Settings)
 /// speaks the new one without being restarted.
 pub fn reload() {
-    let loaded: &'static Catalog = Box::leak(Box::new(load(&requested())));
-    *CATALOG.write().expect("catalog lock") = Some(loaded);
+    install(load(&requested()));
 }
 
 /// Speak the language of `locale` (fr_FR.UTF-8) from now on: the installer follows the language
@@ -230,27 +230,21 @@ pub fn speak(locale: &str) {
     // The system's gettext catalogs (language, country and keyboard names) follow LANGUAGE.
     // SAFETY: the installer speaks before it starts any thread.
     unsafe { std::env::set_var("LANGUAGE", locale) };
-    let loaded: &'static Catalog = Box::leak(Box::new(load(&language(|name| {
+    install(load(&language(|name| {
         (name == "LANG").then(|| locale.to_owned())
-    }))));
-    *CATALOG.write().expect("catalog lock") = Some(loaded);
+    })));
 }
 
 fn requested() -> String {
     match crate::config::Store::from_env().get("datetime.language") {
-        Ok(value) if value.as_str().is_some_and(|value| value != "system") => {
-            value.as_str().unwrap().to_owned()
-        }
-        Ok(value) if !value.is_string() => {
-            eprintln!("fuze: interface language must be text; using session language");
-            language(|name| std::env::var(name).ok())
-        }
-        Ok(_) => language(|name| std::env::var(name).ok()),
+        Ok(Json::String(value)) if value != "system" => return value,
+        Ok(Json::String(_)) => {}
+        Ok(_) => eprintln!("fuze: interface language must be text; using session language"),
         Err(error) => {
-            eprintln!("fuze: cannot read interface language: {error:?}; using session language");
-            language(|name| std::env::var(name).ok())
+            eprintln!("fuze: cannot read interface language: {error:?}; using session language")
         }
     }
+    language(|name| std::env::var(name).ok())
 }
 
 fn load(requested: &str) -> Catalog {

@@ -4,6 +4,7 @@ use fuze_settings::{
     controls,
     fuze::{Fuze, lookup},
     i18n::tr,
+    rows,
 };
 use serde_json::{Value as Json, json};
 use std::{
@@ -29,15 +30,7 @@ fn main() -> gtk::glib::ExitCode {
     let application = adw::Application::builder()
         .application_id("be.fuze.Contacts")
         .build();
-    application.connect_startup(|_| {
-        gtk::Widget::set_default_direction(
-            if fuze::i18n::export()["metadata"]["direction"] == "rtl" {
-                gtk::TextDirection::Rtl
-            } else {
-                gtk::TextDirection::Ltr
-            },
-        );
-    });
+    application.connect_startup(|_| fuze_settings::set_direction());
     application.connect_activate(|application| {
         if let Some(window) = application.active_window() {
             window.present();
@@ -242,7 +235,7 @@ impl App {
         }
     }
     fn form(self: &Rc<Self>, contact: Option<Json>) {
-        clear_groups(&self.detail);
+        rows::clear(&self.detail);
         let group = adw::PreferencesGroup::builder()
             .title(if contact.is_some() {
                 tr("Contact")
@@ -400,23 +393,5 @@ impl App {
                 }
             }
         });
-    }
-}
-fn clear_groups(page: &adw::PreferencesPage) {
-    fn collect(widget: Option<gtk::Widget>, groups: &mut Vec<adw::PreferencesGroup>) {
-        let mut child = widget;
-        while let Some(current) = child {
-            if let Ok(group) = current.clone().downcast::<adw::PreferencesGroup>() {
-                groups.push(group);
-            } else {
-                collect(current.first_child(), groups);
-            }
-            child = current.next_sibling();
-        }
-    }
-    let mut groups = Vec::new();
-    collect(page.first_child(), &mut groups);
-    for group in groups {
-        page.remove(&group);
     }
 }

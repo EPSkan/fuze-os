@@ -118,14 +118,12 @@ pub fn date_time(page: &adw::PreferencesPage, context: &Rc<Context>) {
     let group = adw::PreferencesGroup::builder()
         .title(tr("Date & Time"))
         .build();
-    let automatic = crate::toggle::new(info["network_time"] == true, &context.value("theme"), {
-        let (page, context) = (page.clone(), context.clone());
-        move |on| {
-            let on = on.to_string();
-            crate::run(&page, &context, &["system", "network-time", &on], None);
-            true
-        }
-    });
+    let automatic = crate::toggle::command(
+        info["network_time"] == true,
+        page,
+        context,
+        &["system", "network-time"],
+    );
     let automatic = crate::toggle::row(&tr("Set the time automatically"), &automatic);
     automatic.set_subtitle(&tr("From the internet"));
     group.add(&automatic);

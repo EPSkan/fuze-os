@@ -28,11 +28,6 @@ function keyboard(mode) {
   return "none"
 }
 
-// What the user opened, a click elsewhere closes.
-function catchesClicks(state) {
-  return state.open !== ""
-}
-
 // The island of one screen between events. It opens on a click or the launcher's shortcut,
 // never under the pointer alone: it sits where the pointer goes for the top of a window. What
 // is open is one thing at most: "" (nothing), "home" (the panel), "launcher" (the panel's field
@@ -178,4 +173,4 @@ function wheelLevel(level, angleDelta, pixelDelta) {
   return Math.max(0, Math.min(1, level + change))
 }
 
-if (typeof module !== "undefined") module.exports = { rest, next, keyboard, catchesClicks, shouldShow, bannersWith, groupByApp, overflow, sliderValue, wheelLevel, mode, notificationTimeout, parseBrightness, padFromWorkspace, padItems, rankApps, launcherResults, contains }
+if (typeof module !== "undefined") module.exports = { rest, next, keyboard, shouldShow, bannersWith, groupByApp, overflow, sliderValue, wheelLevel, mode, notificationTimeout, parseBrightness, padFromWorkspace, padItems, rankApps, launcherResults, contains }

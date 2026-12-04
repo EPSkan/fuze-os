@@ -381,41 +381,33 @@ fn remove_menu(
 }
 
 fn choose(page: &adw::PreferencesPage, context: &Rc<Context>) {
-    let filter = gtk::FileFilter::new();
-    filter.set_name(Some(&tr("Pictures and videos")));
-    for mime in [
-        "image/png",
-        "image/jpeg",
-        "image/webp",
-        "video/mp4",
-        "video/webm",
-        "video/x-matroska",
-        "video/quicktime",
-    ] {
-        filter.add_mime_type(mime);
-    }
-    let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
-    filters.append(&filter);
-    let dialog = gtk::FileDialog::builder()
-        .title(tr("Choose a picture or a video"))
-        .filters(&filters)
-        .build();
-    let window = page.root().and_downcast::<gtk::Window>();
-    let (page, context) = (page.clone(), context.clone());
-    dialog.open(
-        window.as_ref(),
-        None::<&gtk::gio::Cancellable>,
-        move |chosen| {
-            let Some(path) = chosen.ok().and_then(|file| file.path()) else {
-                return;
-            };
-            let place = target();
-            // A video is copied and gets its still: seconds, off the main thread.
-            crate::run_with(&page, &context, move |fuze| {
-                let copy = fuze.text(&["wallpaper", "add", &path.to_string_lossy()])?;
-                let args = set_args(&place, &copy);
-                fuze.call(&args.iter().map(String::as_str).collect::<Vec<_>>())
-            });
+    crate::controls::pick_file(
+        page,
+        &tr("Choose a picture or a video"),
+        (
+            &tr("Pictures and videos"),
+            &[
+                "image/png",
+                "image/jpeg",
+                "image/webp",
+                "video/mp4",
+                "video/webm",
+                "video/x-matroska",
+                "video/quicktime",
+            ],
+        ),
+        None,
+        {
+            let (page, context) = (page.clone(), context.clone());
+            move |path| {
+                let place = target();
+                // A video is copied and gets its still: seconds, off the main thread.
+                crate::run_with(&page, &context, move |fuze| {
+                    let copy = fuze.text(&["wallpaper", "add", &path.to_string_lossy()])?;
+                    let args = set_args(&place, &copy);
+                    fuze.call(&args.iter().map(String::as_str).collect::<Vec<_>>())
+                });
+            }
         },
     );
 }

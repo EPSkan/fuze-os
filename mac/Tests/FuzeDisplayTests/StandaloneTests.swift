@@ -31,7 +31,8 @@ private func processCPUTime() throws -> Double {
     func owner() -> VirtualMachine {
         VirtualMachine(resources: app.appendingPathComponent("Contents/Resources/vm"),
                        executable: app.appendingPathComponent("Contents/MacOS/qemu-system-aarch64"),
-                       directory: directory, hostCPUs: 8, hostMemory: 8 * 1024 * 1024 * 1024)
+                       directory: directory,
+                       configuration: VMConfiguration(hostCPUs: 8, hostMemory: 8 * 1024 * 1024 * 1024, primaryScreen: ""))
     }
     var machine = owner()
     try await machine.start()

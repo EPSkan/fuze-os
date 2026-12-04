@@ -87,9 +87,7 @@ import FuzeDisplay
                     let machine = VirtualMachine(
                         resources: resources.appendingPathComponent("vm"),
                         executable: executable.deletingLastPathComponent().appendingPathComponent("qemu-system-aarch64"),
-                        directory: try VirtualMachine.personalDirectory(),
-                        hostCPUs: ProcessInfo.processInfo.processorCount,
-                        hostMemory: ProcessInfo.processInfo.physicalMemory, configuration: configuration)
+                        directory: try VirtualMachine.personalDirectory(), configuration: configuration!)
                     self.machine = machine
                     try await machine.start()
                     machine.onExit = { [weak self, weak machine] status in

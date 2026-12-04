@@ -1,9 +1,20 @@
-use fuze::{i18n::tr, tr as trf};
+use fuze::i18n::tr;
 use serde_json::Value;
-use std::process::Command;
 
 fn number(theme: &Value, key: &str) -> Result<f64, String> {
     fuze::json_f64(theme, &format!("/window/{key}"))
+}
+
+fn button_size(theme: &Value, caption: bool) -> Result<(f64, f64), String> {
+    if caption {
+        Ok((
+            number(theme, "caption_button_width")?,
+            number(theme, "caption_button_height")?,
+        ))
+    } else {
+        let size = number(theme, "titlebar_button_size")?;
+        Ok((size, size))
+    }
 }
 
 pub fn stylesheet(theme: &Value, mode: Option<&str>) -> Result<String, String> {
@@ -48,22 +59,7 @@ pub fn stylesheet(theme: &Value, mode: Option<&str>) -> Result<String, String> {
     }
     let style = style.unwrap();
     let caption = style == "windows11";
-    let width = number(
-        theme,
-        if caption {
-            "caption_button_width"
-        } else {
-            "titlebar_button_size"
-        },
-    )?;
-    let height = number(
-        theme,
-        if caption {
-            "caption_button_height"
-        } else {
-            "titlebar_button_size"
-        },
-    )?;
+    let (width, height) = button_size(theme, caption)?;
     let gap = if caption {
         0.0
     } else {
@@ -160,22 +156,7 @@ pub fn drawings(theme: &Value, mode: &str) -> Result<Vec<(String, String)>, Stri
         let value = fuze::json_str(theme, &format!("/color/{mode}/{name}"))?;
         crate::appearance::css_color(value)
     };
-    let width = number(
-        theme,
-        if caption {
-            "caption_button_width"
-        } else {
-            "titlebar_button_size"
-        },
-    )?;
-    let height = number(
-        theme,
-        if caption {
-            "caption_button_height"
-        } else {
-            "titlebar_button_size"
-        },
-    )?;
+    let (width, height) = button_size(theme, caption)?;
     let icon = number(
         theme,
         if caption {
@@ -212,14 +193,10 @@ pub fn drawings(theme: &Value, mode: &str) -> Result<Vec<(String, String)>, Stri
                 let fill = if inactive {
                     color("text_dim")?
                 } else if colored {
-                    color(if action == "restore" {
-                        "control_maximize"
-                    } else {
-                        match action {
-                            "close" => "control_close",
-                            "minimize" => "control_minimize",
-                            _ => "control_maximize",
-                        }
+                    color(match action {
+                        "close" => "control_close",
+                        "minimize" => "control_minimize",
+                        _ => "control_maximize",
                     })?
                 } else {
                     color("text")?
@@ -271,38 +248,23 @@ pub fn apply(all: &Value) -> Result<(), String> {
         Some("windows11") => ":minimize,maximize,close",
         _ => return Err(tr("invalid theme.window.decoration")),
     };
-    let status = Command::new("gsettings")
-        .args([
+    crate::status(
+        "gsettings",
+        &[
             "set",
             "org.gnome.desktop.wm.preferences",
             "button-layout",
             layout,
-        ])
-        .status()
-        .map_err(|error| format!("gsettings: {error}"))?;
-    if !status.success() {
-        return Err(trf!(
-            "gsettings refused {key} = {value}",
-            key = "button-layout",
-            value = layout
-        ));
-    }
-    Ok(())
+        ],
+    )
+    .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     fn theme(style: &str) -> Value {
-        let dir = tempfile::tempdir().unwrap();
-        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        std::os::unix::fs::symlink(repo.join("themes"), dir.path().join("themes")).unwrap();
-        std::os::unix::fs::symlink(
-            repo.join("rootfs/usr/share/fuze/config"),
-            dir.path().join("config"),
-        )
-        .unwrap();
-        let store = crate::config::Store::new(dir.path().to_path_buf(), dir.path().join("user"));
+        let (_dir, store) = crate::tests::shipped_store();
         let mut theme = store.get("theme").unwrap();
         theme["window"]["decoration"] = style.into();
         theme["window"]["control_style"] = "colored".into();

@@ -3,7 +3,6 @@
 # the island's row, up and down do nothing, and moving sends the pad to the screen that way.
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/../lib.sh"
-if ! command -v lua >/dev/null; then in_build_machine "${BASH_SOURCE[0]}"; fi
 need_tools lua
 FUZE_PATH=$ROOT/rootfs/usr/share/fuze TEST=$ROOT/test lua - <<'LUA'
 package.path = os.getenv("FUZE_PATH") .. "/hypr/?.lua;" .. os.getenv("TEST") .. "/?.lua;" .. package.path

@@ -67,24 +67,20 @@ if [[ -n $fuze_bin ]]; then
   # The desktop's icons for the terminal (ADR 0019): a font made from glyphs.js, and the prompt
   # with each {icon:name} replaced by its character.
   # Other terminals have no Ghostty font mapping: the same prompt uses text symbols there.
-  awk 'BEGIN {
-    split("folder git-branch pencil check plus archive warning trash arrow-right document arrow-up arrow-down", names)
-    split("dir git M A ? stash ! D R T ^ v", symbols)
-    for (i in names) icon["{icon:" names[i] "}"] = symbols[i]
+  replace_icons() {
+    awk -F '\t' 'NR == FNR { icon["{icon:" $1 "}"] = $2; next }
+      { for (name in icon) while ((at = index($0, name)) > 0)
+          $0 = substr($0, 1, at - 1) icon[name] substr($0, at + length(name))
+        print }' "$@"
   }
-  { for (name in icon) while ((at = index($0, name)) > 0)
-      $0 = substr($0, 1, at - 1) icon[name] substr($0, at + length(name))
-    print }' "$share/terminal/starship.toml" >"$share/terminal/starship-text.toml"
+  replace_icons <(printf '%s\t%s\n' folder dir git-branch git pencil M check A plus '?' archive stash warning '!' \
+    trash D arrow-right R document T arrow-up '^' arrow-down v) "$share/terminal/starship.toml" >"$share/terminal/starship-text.toml"
   ! grep -q '{icon:' "$share/terminal/starship-text.toml" || { echo "stage: a prompt icon has no text symbol" >&2; exit 1; }
   install -d "$dest/usr/share/fonts/fuze"
   icons=$(mktemp)
   FUZE_PATH=$share XDG_CONFIG_HOME=/nonexistent "$fuze_bin" theme icons "$src/shell/Commons/glyphs.js" \
     "$dest/usr/share/fonts/fuze/FuzeIcons.ttf" "$icons"
-  awk -F '\t' 'NR == FNR { icon["{icon:" $1 "}"] = $2; next }
-    { for (name in icon) while ((at = index($0, name)) > 0)
-        $0 = substr($0, 1, at - 1) icon[name] substr($0, at + length(name))
-      print }' "$icons" "$share/terminal/starship.toml" \
-    >"$share/terminal/starship.toml.new"
+  replace_icons "$icons" "$share/terminal/starship.toml" >"$share/terminal/starship.toml.new"
   mv "$share/terminal/starship.toml.new" "$share/terminal/starship.toml"
   rm -f "$icons"
   ! grep -q '{icon:' "$share/terminal/starship.toml" || { echo "stage: an icon of starship.toml is not in glyphs.js" >&2; exit 1; }

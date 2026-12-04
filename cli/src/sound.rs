@@ -234,11 +234,7 @@ pub enum Event {
 }
 
 fn play(sound: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
-    if Process::new("pw-play").arg(sound).status()?.success() {
-        Ok(())
-    } else {
-        Err(trf!("pw-play {file} failed", file = sound.display()).into())
-    }
+    crate::status("pw-play", &[&sound.to_string_lossy()])
 }
 
 /// Play an event's sound to its end, unless the user turned the effects off.
