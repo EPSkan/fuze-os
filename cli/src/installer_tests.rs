@@ -59,6 +59,7 @@ fn read_only_small_and_virtual_disks_are_unavailable() {
     let mut small = device("/dev/sda", "disk");
     small["size"] = json!(MIN_DISK_BYTES - 1);
     assert_eq!(inspect(small)["blocked_reasons"], json!(["too_small"]));
+    assert!(tui::error_text("no_targets").contains(" 32 GiB "));
     for path in ["/dev/zram0", "/dev/ram0", "/dev/nbd0"] {
         assert_eq!(
             inspect(device(path, "disk"))["blocked_reasons"],

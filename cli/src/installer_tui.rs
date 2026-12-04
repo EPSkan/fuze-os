@@ -1,8 +1,8 @@
 use super::{
-    Result, catalog, check_update_repo, execute, flow, inventory, login_taken, partitions,
-    read_disks, uefi_boot,
+    MIB, MIN_DISK_BYTES, Result, catalog, check_update_repo, execute, flow, inventory, login_taken,
+    partitions, read_disks, uefi_boot,
 };
-use fuze::i18n::tr;
+use fuze::{i18n::tr, tr as trf};
 use serde_json::{Value as Json, json};
 use std::io::IsTerminal;
 use std::path::Path;
@@ -425,8 +425,9 @@ pub fn error_text(code: &str) -> String {
         "unsupported_secure_boot" => tr("Disable Secure Boot before starting this installer."),
         "secure_boot_unknown" => tr("Secure Boot could not be checked. Installation cannot start."),
         "root_required" => tr("Start the installer with administrator privileges."),
-        "no_targets" => tr(
-            "No installation target is available. Connect a disk or free an unmounted partition.",
+        "no_targets" => trf!(
+            "No installation target is available. Connect a disk of at least {size} GiB or free an unmounted partition of that size.",
+            size = MIN_DISK_BYTES / (1024 * MIB)
         ),
         "package_verification_failed" => {
             tr("The installation media could not be verified. Installation cannot start.")

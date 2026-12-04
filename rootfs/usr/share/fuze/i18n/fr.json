@@ -1038,7 +1038,7 @@
   "Disable Secure Boot before starting this installer.": "Désactiver Secure Boot avant de lancer cet installateur.",
   "Secure Boot could not be checked. Installation cannot start.": "Impossible de vérifier Secure Boot. L’installation ne peut pas démarrer.",
   "Start the installer with administrator privileges.": "Lancer l’installateur avec les droits administrateur.",
-  "No installation target is available. Connect a disk or free an unmounted partition.": "Aucune cible disponible. Brancher un disque ou libérer une partition non montée.",
+  "No installation target is available. Connect a disk of at least {size} GiB or free an unmounted partition of that size.": "Aucune cible disponible. Brancher un disque d’au moins {size} Gio ou libérer une partition non montée de cette taille.",
   "The installation media could not be verified. Installation cannot start.": "Le support d’installation n’a pas pu être vérifié. L’installation ne peut pas démarrer.",
   "Choose an available username using lowercase letters, digits, hyphens or underscores.": "Utilisez des lettres minuscules, des chiffres, des tirets ou des tirets bas.",
   "An encrypted disk requires a password. Control characters are not accepted.": "Le chiffrement nécessite un mot de passe. Les caractères de contrôle ne sont pas acceptés.",
